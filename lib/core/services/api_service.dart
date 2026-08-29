@@ -633,12 +633,16 @@ class SwingApiService {
 
   // Format officiel: {baseUrl}img/thumbnail/{track.image}
   String getArtworkUrl(String imageHash, {String type = 'track'}) {
-    if (imageHash.startsWith('http')) return imageHash;
-    return '$_baseUrl/img/thumbnail/$imageHash';
+    if (imageHash.startsWith('http')) {
+      return imageHash.replaceAll(RegExp(r'\d+x\d+(?=-)'), '1000x1000');
+    }
+    return '$_baseUrl/img/artwork/$imageHash';
   }
 
   String getThumbnailUrl(String imageHash, {String type = 'track'}) {
-    if (imageHash.startsWith('http')) return imageHash;
+    if (imageHash.startsWith('http')) {
+      return imageHash.replaceAll(RegExp(r'\d+x\d+(?=-)'), '250x250');
+    }
     return '$_baseUrl/img/thumbnail/$imageHash';
   }
 

@@ -406,9 +406,9 @@ class PlayerProvider extends ChangeNotifier {
               image: song.image,
             );
             _queue[_currentIndex] = updatedSong;
-            await _playlist.removeRange(_currentIndex, _currentIndex + 1);
-            await _playlist.insert(_currentIndex, _buildSource(updatedSong));
-            await _player.seek(currentPos, index: _currentIndex);
+            await _playlist.insert(_currentIndex + 1, _buildSource(updatedSong));
+            await _player.seek(currentPos, index: _currentIndex + 1);
+            await _playlist.removeAt(_currentIndex);
             if (mounted) notifyListeners();
           }
         });
@@ -583,7 +583,7 @@ class PlayerProvider extends ChangeNotifier {
     final songImg = song.image ?? song.hash;
     final artUrl = songImg.startsWith('http')
         ? songImg
-        : '${_api.baseUrl}/img/thumbnail/$songImg';
+        : _api.getThumbnailUrl(songImg);
     WidgetService.instance.update(
       title:     song.title,
       artist:    song.artist,
@@ -603,9 +603,9 @@ class PlayerProvider extends ChangeNotifier {
     final cacheKey = song.image ?? song.hash;
     _colorFetchingFor = cacheKey;
     try {
-      final url = '${_api.baseUrl}/img/thumbnail/$cacheKey';
+      final url = _api.getThumbnailUrl(cacheKey);
       final r = await http
-          .get(Uri.parse(url), headers: _api.authHeaders)
+          .get(Uri.parse(url), headers: url.startsWith(_api.baseUrl) ? _api.authHeaders : {})
           .timeout(const Duration(seconds: 6));
           
       if (!mounted || _colorFetchingFor != cacheKey) return;

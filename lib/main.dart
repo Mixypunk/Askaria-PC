@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 import 'core/providers/player_provider.dart';
+import 'core/providers/connect_controller_provider.dart';
 import 'core/services/api_service.dart';
 import 'core/services/theme_notifier.dart';
 import 'desktop/app_desktop.dart';
@@ -113,6 +114,7 @@ class _SplashWrapperState extends State<_SplashWrapper> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: sl<PlayerProvider>()),
+        ChangeNotifierProvider(create: (_) => ConnectControllerProvider()),
         ChangeNotifierProvider.value(value: ThemeNotifier.instance),
       ],
       child: _App(logged: _logged),

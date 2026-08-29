@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../main.dart';
 import '../../core/providers/player_provider.dart';
+import '../../core/providers/connect_controller_provider.dart';
 import '../../core/services/api_service.dart';
 
 // â”€â”€ Inherited widget lÃ©ger pour passer le callback paroles sans rebuild â”€â”€â”€â”€â”€â”€
@@ -91,15 +92,19 @@ class _PlayerLeft extends StatelessWidget {
                   borderRadius: BorderRadius.circular(7),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: CachedNetworkImage(
-                  imageUrl:
-                      '${api.baseUrl}/img/thumbnail/${song.image ?? song.hash}',
-                  httpHeaders: api.authHeaders,
-                  memCacheWidth: 96,
+                child: Builder(
+                  builder: (context) {
+                    final String imgUrl = api.getThumbnailUrl(song.image ?? song.hash);
+                    return CachedNetworkImage(
+                      imageUrl: imgUrl,
+                      httpHeaders: imgUrl.startsWith(api.baseUrl) ? api.authHeaders : {},
+                      memCacheWidth: 96,
                   memCacheHeight: 96,
                   fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) =>
-                      const Icon(Icons.music_note_rounded, color: Sp.t3),
+                      errorWidget: (_, __, ___) =>
+                          const Icon(Icons.music_note_rounded, color: Sp.t3),
+                    );
+                  },
                 ),
               ),
             ),
@@ -345,19 +350,33 @@ class _PlayerRight extends StatelessWidget {
   Widget build(BuildContext context) {
     final volume =
         context.select<PlayerProvider, double>((p) => p.volume);
+    final isConnected =
+        context.select<ConnectControllerProvider, bool>((c) => c.isConnected);
     final player = context.read<PlayerProvider>();
 
     return RepaintBoundary(
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          // Cast button
+          Tooltip(
+            message: isConnected ? 'Connecté à un appareil' : 'Diffuser sur un appareil',
+            child: IconButton(
+              splashRadius: 20,
+              iconSize: 18,
+              icon: Icon(
+                isConnected ? Icons.cast_connected_rounded : Icons.cast_rounded,
+                color: isConnected ? Sp.ac : Sp.t3,
+              ),
+              onPressed: () => _showDeviceDialog(context),
+            ),
+          ),
+          // Volume
           IconButton(
             splashRadius: 20,
             iconSize: 18,
             icon: Icon(
-              volume == 0
-                  ? Icons.volume_off_rounded
-                  : Icons.volume_up_rounded,
+              volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
               color: Sp.t3,
             ),
             onPressed: () => player.setVolume(volume == 0 ? 1.0 : 0.0),
@@ -381,6 +400,180 @@ class _PlayerRight extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showDeviceDialog(BuildContext context) {
+    final connect = context.read<ConnectControllerProvider>();
+    final player = context.read<PlayerProvider>();
+    connect.startDiscovery();
+
+    showDialog(
+      context: context,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: connect,
+        child: _DevicePickerDialog(playerProvider: player),
+      ),
+    ).then((_) => connect.stopDiscovery());
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Dialog de sélection d'appareil Askaria Connect
+// ─────────────────────────────────────────────────────────────────────────────
+class _DevicePickerDialog extends StatelessWidget {
+  final PlayerProvider playerProvider;
+  const _DevicePickerDialog({required this.playerProvider});
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Sp.bg2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: SizedBox(
+        width: 380,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.cast_rounded, color: Sp.ac, size: 20),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'Askaria Connect',
+                    style: TextStyle(
+                      color: Sp.t1, fontSize: 15, fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Sp.t3, size: 18),
+                    onPressed: () => Navigator.pop(context),
+                    splashRadius: 16,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Appareils disponibles sur votre réseau',
+                style: TextStyle(color: Sp.t2, fontSize: 11.5),
+              ),
+              const SizedBox(height: 16),
+              Consumer<ConnectControllerProvider>(
+                builder: (_, connect, __) {
+                  final devices = connect.devices;
+
+                  if (connect.isScanning && devices.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: Column(children: [
+                          SizedBox(
+                            width: 22, height: 22,
+                            child: CircularProgressIndicator(color: Sp.ac, strokeWidth: 2),
+                          ),
+                          SizedBox(height: 12),
+                          Text('Recherche en cours...', style: TextStyle(color: Sp.t2, fontSize: 12)),
+                        ]),
+                      ),
+                    );
+                  }
+
+                  if (devices.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Center(
+                        child: Text(
+                          'Aucun appareil trouvé\nAssurez-vous que la TV est allumée et sur le même réseau.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Sp.t2, fontSize: 12, height: 1.5),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return Column(
+                    children: [
+                      if (connect.isConnected) ...[
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Sp.ac.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Sp.ac.withValues(alpha: 0.3)),
+                          ),
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.cast_connected_rounded, color: Sp.ac, size: 20),
+                            title: Text(
+                              connect.connectedDevice?.name ?? '',
+                              style: const TextStyle(color: Sp.ac, fontSize: 13, fontWeight: FontWeight.w500),
+                            ),
+                            subtitle: const Text('Connecté', style: TextStyle(color: Sp.ac, fontSize: 11)),
+                            trailing: TextButton(
+                              onPressed: connect.disconnect,
+                              child: const Text('Déconnecter', style: TextStyle(color: Sp.t3, fontSize: 11)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        const Divider(color: Sp.bg5, height: 1),
+                        const SizedBox(height: 10),
+                      ],
+                      ...devices.map((device) {
+                        final isThis = connect.connectedDevice == device;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          decoration: BoxDecoration(
+                            color: isThis ? Sp.ac.withValues(alpha: 0.08) : Sp.bg3,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: ListTile(
+                            dense: true,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            leading: Icon(Icons.tv_rounded, color: isThis ? Sp.ac : Sp.t3, size: 20),
+                            title: Text(
+                              device.name,
+                              style: TextStyle(
+                                color: isThis ? Sp.ac : Sp.t1,
+                                fontSize: 13,
+                                fontWeight: isThis ? FontWeight.w500 : FontWeight.normal,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${device.host}:${device.port}',
+                              style: const TextStyle(color: Sp.t3, fontSize: 10),
+                            ),
+                            trailing: isThis
+                                ? const Icon(Icons.check_circle_rounded, color: Sp.ac, size: 18)
+                                : const Icon(Icons.arrow_forward_ios_rounded, color: Sp.t3, size: 14),
+                            onTap: () {
+                              if (!isThis) {
+                                connect.connectTo(device).then((_) {
+                                  if (connect.isConnected && playerProvider.currentSong != null) {
+                                    Future.delayed(
+                                      const Duration(milliseconds: 400),
+                                      () => connect.playSong(playerProvider.currentSong!),
+                                    );
+                                  }
+                                });
+                              } else {
+                                connect.disconnect();
+                              }
+                            },
+                          ),
+                        );
+                      }),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
