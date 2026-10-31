@@ -175,7 +175,6 @@ class ConnectControllerProvider extends ChangeNotifier {
         'artist': song.artist,
         'album': song.album,
         'image': song.image,
-        'filepath': song.filepath,
       }
     });
   }

@@ -37,7 +37,14 @@ class _LoginDesktopState extends State<LoginDesktop> {
 
     final customServer = _server.text.trim();
     if (customServer.isNotEmpty) {
-      await sl<SwingApiService>().saveUrl(customServer);
+      final valid = await sl<SwingApiService>().saveUrl(customServer);
+      if (!valid) {
+        setState(() {
+          _loading = false;
+          _err = 'URL du serveur invalide (ex: https://monserveur.com)';
+        });
+        return;
+      }
     }
 
     try {

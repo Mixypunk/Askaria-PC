@@ -92,19 +92,15 @@ class _PlayerLeft extends StatelessWidget {
                   borderRadius: BorderRadius.circular(7),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: Builder(
-                  builder: (context) {
-                    final String imgUrl = api.getThumbnailUrl(song.image ?? song.hash);
-                    return CachedNetworkImage(
-                      imageUrl: imgUrl,
-                      httpHeaders: imgUrl.startsWith(api.baseUrl) ? api.authHeaders : {},
-                      memCacheWidth: 96,
+                child: CachedNetworkImage(
+                  imageUrl:
+                      '${api.baseUrl}/img/thumbnail/${song.image ?? song.hash}',
+                  httpHeaders: api.authHeaders,
+                  memCacheWidth: 96,
                   memCacheHeight: 96,
                   fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) =>
-                          const Icon(Icons.music_note_rounded, color: Sp.t3),
-                    );
-                  },
+                  errorWidget: (_, __, ___) =>
+                      const Icon(Icons.music_note_rounded, color: Sp.t3),
                 ),
               ),
             ),

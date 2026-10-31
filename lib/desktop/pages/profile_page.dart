@@ -241,6 +241,16 @@ class _AvatarCard extends StatelessWidget {
       if (context.mounted) ToastService.show(context, 'Fichier introuvable');
       return;
     }
+    // Validation du format et de la taille de l'avatar
+    final ext = path.split('.').last.toLowerCase();
+    if (!const {'jpg', 'jpeg', 'png', 'webp'}.contains(ext)) {
+      if (context.mounted) ToastService.show(context, 'Format non supporté (JPG, PNG ou WebP requis)');
+      return;
+    }
+    if (file.lengthSync() > 5 * 1024 * 1024) {
+      if (context.mounted) ToastService.show(context, 'Image trop volumineuse (max 5 Mo)');
+      return;
+    }
     final bytes = await file.readAsBytes();
     await api.uploadAvatar(bytes);
     onUpdated();

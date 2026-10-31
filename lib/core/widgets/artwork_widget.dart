@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../main.dart';
 import 'package:http/http.dart' as http;
 import '../services/api_service.dart';
+import '../service_locator.dart';
 
 // Cache LRU simple — max 100 images en mémoire
 class _ImageCache {
@@ -86,7 +87,7 @@ class _ArtworkWidgetState extends State<ArtworkWidget> {
       if (mounted) setState(() => _loading = false);
       return;
     }
-    final api = context.read<SwingApiService>();
+    final api = sl<SwingApiService>();
     final url = api.getArtworkUrl(widget.hash);
 
     // Vérifier le cache d'abord

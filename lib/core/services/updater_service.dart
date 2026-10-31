@@ -36,40 +36,72 @@ class UpdaterService {
     return null;
   }
 
-  /// Démarre le téléchargement et exécute l'installateur à la fin
+  /// Démarre le téléchargement et exécute l'installateur à la fin avec vérifications d'intégrité
   static Future<void> downloadAndInstall(String url, Function(double) onProgress) async {
+    // 1. Validation stricte de l'URL et du protocole HTTPS
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https') {
+      throw Exception('URL de mise à jour non sécurisée (HTTPS requis).');
+    }
+    final host = uri.host.toLowerCase();
+    final isAllowed = host == 'github.com' ||
+        host == 'objects.githubusercontent.com' ||
+        host.endsWith('.github.com');
+    if (!isAllowed) {
+      throw Exception('Domaine de mise à jour non autorisé : $host');
+    }
+
     final tempDir = await getTemporaryDirectory();
     final tempPath = '${tempDir.path}\\Askaria-Update.exe';
     
     final client = http.Client();
-    final request = http.Request('GET', Uri.parse(url));
+    final request = http.Request('GET', uri);
     final response = await client.send(request);
     
     final total = response.contentLength ?? -1;
     int received = 0;
     
     final file = File(tempPath);
+    if (await file.exists()) {
+      try { await file.delete(); } catch (_) {}
+    }
     final sink = file.openWrite();
     
-    await for (final chunk in response.stream) {
-      sink.add(chunk);
-      received += chunk.length;
-      if (total != -1) {
-        onProgress(received / total);
+    try {
+      await for (final chunk in response.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (total != -1 && total > 0) {
+          onProgress((received / total).clamp(0.0, 1.0));
+        }
       }
+    } finally {
+      await sink.flush();
+      await sink.close();
+      client.close();
     }
-    
-    await sink.flush();
-    await sink.close();
-    client.close();
 
-    // Création d'un script batch pour attendre la fermeture de l'app puis lancer l'installateur
+    // 2. Vérification d'intégrité de l'exécutable Windows PE (Magic bytes MZ = 0x4D, 0x5A)
+    final fileLength = await file.length();
+    if (fileLength < 1024 * 1024) { // Minimum 1 Mo pour un installateur Flutter Windows
+      try { await file.delete(); } catch (_) {}
+      throw Exception('Fichier de mise à jour incomplet ou corrompu (taille trop faible).');
+    }
+
+    final headerBytes = await file.openRead(0, 2).first;
+    if (headerBytes.length < 2 || headerBytes[0] != 0x4D || headerBytes[1] != 0x5A) {
+      try { await file.delete(); } catch (_) {}
+      throw Exception('Le fichier téléchargé n\'est pas un exécutable Windows valide.');
+    }
+
+    // 3. Création sécurisée du script batch pour fermer l'app et exécuter l'installateur
+    final cleanTempPath = tempPath.replaceAll('"', '');
     final batPath = '${tempDir.path}\\Askaria-Update.bat';
     final batContent = '''
 @echo off
 echo Mise a jour d'Askaria en cours... Veuillez patienter.
 timeout /t 2 /nobreak > NUL
-start "" "$tempPath" /SILENT /FORCECLOSEAPPLICATIONS
+start "" "$cleanTempPath" /SILENT /FORCECLOSEAPPLICATIONS
 del "%~f0"
 ''';
     await File(batPath).writeAsString(batContent);

@@ -583,13 +583,12 @@ class PlayerProvider extends ChangeNotifier {
     final songImg = song.image ?? song.hash;
     final artUrl = songImg.startsWith('http')
         ? songImg
-        : _api.getThumbnailUrl(songImg);
+        : '${_api.baseUrl}/img/thumbnail/$songImg';
     WidgetService.instance.update(
       title:     song.title,
       artist:    song.artist,
       artUrl:    artUrl,
       isPlaying: _isPlaying,
-      authToken: _api.accessToken,
     );
   }
 
@@ -603,9 +602,9 @@ class PlayerProvider extends ChangeNotifier {
     final cacheKey = song.image ?? song.hash;
     _colorFetchingFor = cacheKey;
     try {
-      final url = _api.getThumbnailUrl(cacheKey);
+      final url = '${_api.baseUrl}/img/thumbnail/$cacheKey';
       final r = await http
-          .get(Uri.parse(url), headers: url.startsWith(_api.baseUrl) ? _api.authHeaders : {})
+          .get(Uri.parse(url), headers: _api.authHeaders)
           .timeout(const Duration(seconds: 6));
           
       if (!mounted || _colorFetchingFor != cacheKey) return;
