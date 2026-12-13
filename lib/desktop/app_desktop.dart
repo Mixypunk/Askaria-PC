@@ -18,7 +18,6 @@ import 'pages/favourites_page.dart';
 import 'pages/playlists_page.dart';
 import 'pages/recently_played_page.dart';
 import 'pages/profile_page.dart';
-import 'pages/admin_page.dart';
 import 'pages/settings_page.dart';
 import '../core/services/updater_service.dart';
 import 'components/updater_dialog.dart';
@@ -58,7 +57,6 @@ class _AppDesktopState extends State<AppDesktop> {
       PlaylistsPage(), // discovery → même page
       RecentlyPlayedPage(),
       ProfilePage(),
-      AdminPage(),
       SettingsPage(),
     ];
 

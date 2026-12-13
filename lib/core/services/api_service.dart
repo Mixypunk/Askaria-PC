@@ -266,19 +266,6 @@ class SwingApiService {
     return r;
   }
 
-  Future<http.Response> _authedDelete(Uri uri, {Object? body}) async {
-    var r = await http.delete(uri, headers: _headers, body: body)
-        .timeout(const Duration(seconds: 10));
-    if (r.statusCode == 401) {
-      final refreshed = await _refreshAccessToken();
-      if (refreshed) {
-        r = await http.delete(uri, headers: _headers, body: body)
-            .timeout(const Duration(seconds: 10));
-      }
-    }
-    return r;
-  }
-
   Future<http.Response> _authedPatch(Uri uri, {Object? body}) async {
     var r = await http.patch(uri, headers: _headers, body: body)
         .timeout(const Duration(seconds: 10));
@@ -1093,74 +1080,4 @@ class SwingApiService {
     } catch (_) { return []; }
   }
 
-  // ── ADMIN — SCAN ────────────────────────────────────────────────────────
-  Future<void> scanLibrary({bool incremental = false}) async {
-    try {
-      final uri = Uri.parse('$_baseUrl/scan/start').replace(
-        queryParameters: {'incremental': incremental.toString()},
-      );
-      await _authedPost(uri);
-    } catch (e) {
-      debugPrint('scanLibrary error: $e');
-    }
-  }
-
-  // ── ADMIN — USERS ──────────────────────────────────────────────────────
-  Future<List<Map<String, dynamic>>> getAdminUsers() async {
-    try {
-      final r = await _authedGet(Uri.parse('$_baseUrl/users/list'));
-      if (r.statusCode == 200) {
-        final data = json.decode(r.body) as Map<String, dynamic>;
-        return List<Map<String, dynamic>>.from(data['users'] ?? data['items'] ?? []);
-      }
-    } catch (_) {}
-    return [];
-  }
-
-  Future<bool> createUser(String username, String password, String role) async {
-    try {
-      final r = await _authedPost(
-        Uri.parse('$_baseUrl/users/create'),
-        body: json.encode({'username': username, 'password': password, 'role': role}),
-      );
-      return r.statusCode == 200 || r.statusCode == 201;
-    } catch (_) { return false; }
-  }
-
-  Future<bool> deleteUser(String userId, {bool hardDelete = false}) async {
-    try {
-      final uri = Uri.parse('$_baseUrl/users/$userId').replace(
-        queryParameters: {'hard_delete': hardDelete.toString()},
-      );
-      final r = await _authedDelete(uri);
-      return r.statusCode == 200;
-    } catch (_) { return false; }
-  }
-
-  Future<bool> reactivateUser(String userId) async {
-    try {
-      final uri = Uri.parse('$_baseUrl/users/$userId/activate');
-      final r = await _authedPatch(uri, body: json.encode({}));
-      return r.statusCode == 200;
-    } catch (_) { return false; }
-  }
-
-  Future<bool> toggleDownloadPermission(String userId, bool canDownload) async {
-    try {
-      final uri = Uri.parse('$_baseUrl/users/$userId/permissions').replace(
-        queryParameters: {'can_download': canDownload.toString()},
-      );
-      final r = await _authedPatch(uri, body: json.encode({}));
-      return r.statusCode == 200;
-    } catch (_) { return false; }
-  }
-
-  // ── LAST.FM STATUS ─────────────────────────────────────────────────────
-  Future<Map<String, dynamic>> getLastFmStatus() async {
-    try {
-      final r = await _authedGet(Uri.parse('$_baseUrl/lastfm/status'));
-      if (r.statusCode == 200) return json.decode(r.body) as Map<String, dynamic>;
-    } catch (_) {}
-    return {'status': 'Non configuré'};
-  }
 }
