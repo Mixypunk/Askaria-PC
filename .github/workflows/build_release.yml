@@ -45,6 +45,17 @@ jobs:
           grep 'MyAppVersion' windows/installer.iss
 
       # ── Flutter ────────────────────────────────────────────────────────
+      # Depuis l'image windows-2025 du 2026-12-07 (Git for Windows
+      # 2.56.1.windows.2), `unzip` n'est plus fourni sur le runner.
+      # subosito/flutter-action l'appelle pour décompresser le SDK et échoue
+      # avec « unzip: command not found » (exit 127). On l'installe si absent.
+      - name: Ensure unzip is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip -y --no-progress
+          }
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
