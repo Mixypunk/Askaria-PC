@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'api_service.dart';
 
@@ -38,9 +39,13 @@ class WebSocketService {
       if (wsUrl.endsWith('/')) {
         wsUrl = wsUrl.substring(0, wsUrl.length - 1);
       }
-      wsUrl = '$wsUrl/ws/$token';
-
-      _channel = WebSocketChannel.connect(Uri.parse(wsUrl));
+      // L'access token ne doit jamais apparaître dans l'URL (journaux,
+      // proxies, historique). On s'authentifie par en-tête sur /ws.
+      _channel = IOWebSocketChannel.connect(
+        Uri.parse('$wsUrl/ws'),
+        headers: {'Authorization': 'Bearer $token'},
+        connectTimeout: const Duration(seconds: 8),
+      );
       await _channel?.ready;
       
       _isConnected = true;

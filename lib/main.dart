@@ -91,10 +91,29 @@ class _SplashWrapper extends StatefulWidget {
 class _SplashWrapperState extends State<_SplashWrapper> {
   bool _ready = false;
   bool _logged = false;
+  final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
+  bool _handlingExpiry = false;
   @override
   void initState() {
     super.initState();
+    SwingApiService.sessionExpired.addListener(_onSessionExpired);
     _init();
+  }
+  @override
+  void dispose() {
+    SwingApiService.sessionExpired.removeListener(_onSessionExpired);
+    super.dispose();
+  }
+  /// Le refresh token a été refusé : on purge la session et on revient au
+  /// login, en vidant la pile pour ne pas laisser l'UI authentifiée derrière.
+  Future<void> _onSessionExpired() async {
+    if (_handlingExpiry) return;
+    _handlingExpiry = true;
+    try {
+      await sl<SwingApiService>().logout();
+    } catch (_) {}
+    _navKey.currentState?.pushNamedAndRemoveUntil('/login', (_) => false);
+    _handlingExpiry = false;
   }
   Future<void> _init() async {
     try {
@@ -117,7 +136,7 @@ class _SplashWrapperState extends State<_SplashWrapper> {
         ChangeNotifierProvider(create: (_) => ConnectControllerProvider()),
         ChangeNotifierProvider.value(value: ThemeNotifier.instance),
       ],
-      child: _App(logged: _logged),
+      child: _App(logged: _logged, navigatorKey: _navKey),
     );
   }
 }
@@ -143,11 +162,13 @@ class _SplashScreen extends StatelessWidget {
 }
 class _App extends StatelessWidget {
   final bool logged;
-  const _App({required this.logged});
+  final GlobalKey<NavigatorState>? navigatorKey;
+  const _App({required this.logged, this.navigatorKey});
   
   @override
   Widget build(BuildContext ctx) => Consumer<ThemeNotifier>(
     builder: (ctx, theme, _) => MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'Askaria',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(

@@ -21,10 +21,7 @@ class LyricsService {
   LyricsService(this._api);
 
   Future<LyricsResult?> fetchLyrics(Song song) async {
-    final result = await _api.getLyrics(
-      song.hash,
-      filepath: song.filepath,
-    );
+    final result = await _api.getLyrics(song.hash);
 
     if (result == null) return null;
 
