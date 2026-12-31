@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/api_service.dart';
 import '../../core/providers/player_provider.dart';
+import '../../core/services/network_quality_service.dart';
+import '../../core/services/theme_notifier.dart';
 import '../../core/services/updater_service.dart';
 import '../components/updater_dialog.dart';
 import '../../../main.dart'; // Palette Sp
@@ -15,7 +17,7 @@ class SettingsPage extends StatelessWidget {
     return ListView(
       padding: Sp.pagePadding,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(bottom: 22),
           child: Text('Paramètres', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
         ),
@@ -36,6 +38,22 @@ class SettingsPage extends StatelessWidget {
         ),
         const SizedBox(height: 24),
 
+        // Qualité de streaming
+        _Section(
+          title: 'Qualité de streaming',
+          icon: Icons.high_quality_rounded,
+          child: _QualityConfig(),
+        ),
+        const SizedBox(height: 24),
+
+        // Apparence
+        _Section(
+          title: 'Apparence',
+          icon: Icons.palette_outlined,
+          child: _ThemeConfig(),
+        ),
+        const SizedBox(height: 24),
+
         // Mises à jour & Compte
         _Section(
           title: 'Application',
@@ -45,11 +63,11 @@ class SettingsPage extends StatelessWidget {
               _UpdateConfig(context: context),
               const SizedBox(height: 16),
               const SizedBox(height: 16),
-              const Divider(color: Sp.bg3, height: 1),
+              Divider(color: Sp.bg3, height: 1),
               const SizedBox(height: 16),
               _PairingConfig(context: context),
               const SizedBox(height: 16),
-              const Divider(color: Sp.bg3, height: 1),
+              Divider(color: Sp.bg3, height: 1),
               const SizedBox(height: 16),
               _AccountConfig(context: context),
             ],
@@ -83,11 +101,11 @@ class _Section extends StatelessWidget {
             children: [
               Icon(icon, color: Sp.ac, size: 22),
               const SizedBox(width: 12),
-              Text(title, style: const TextStyle(color: Sp.t1, fontSize: 17, fontWeight: FontWeight.w700)),
+              Text(title, style: TextStyle(color: Sp.t1, fontSize: 17, fontWeight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 18),
-          const Divider(color: Sp.bg3, height: 1),
+          Divider(color: Sp.bg3, height: 1),
           const SizedBox(height: 18),
           child,
         ],
@@ -122,21 +140,21 @@ class _ServerConfigState extends State<_ServerConfig> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('URL du serveur Askaria', style: TextStyle(color: Sp.t2, fontSize: 13.5)),
+        Text('URL du serveur Askaria', style: TextStyle(color: Sp.t2, fontSize: 13.5)),
         const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
               child: TextField(
                 controller: _ctrl,
-                style: const TextStyle(color: Sp.t1, fontSize: 13.5),
+                style: TextStyle(color: Sp.t1, fontSize: 13.5),
                 decoration: InputDecoration(
                   hintText: 'https://askaria-music.duckdns.org',
-                  hintStyle: const TextStyle(color: Sp.t3),
+                  hintStyle: TextStyle(color: Sp.t3),
                   filled: true,
                   fillColor: Sp.bg4,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Sp.ac)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Sp.ac)),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 ),
               ),
@@ -183,7 +201,7 @@ class _AudioConfigState extends State<_AudioConfig> {
           child: SizedBox(
             width: 200,
             child: SliderTheme(
-              data: const SliderThemeData(
+              data: SliderThemeData(
                 trackHeight: 4,
                 activeTrackColor: Sp.ac,
                 inactiveTrackColor: Sp.bg3,
@@ -202,6 +220,116 @@ class _AudioConfigState extends State<_AudioConfig> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _QualityConfig extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final quality = context.watch<NetworkQualityService>();
+    final auto = quality.autoQuality;
+    return Column(
+      children: [
+        _SettingRow(
+          label: 'Qualité auto (réseau)',
+          subtitle:
+              'Wi-Fi/Ethernet → 320 kbps · données mobiles → 192 kbps · hors ligne → 128 kbps',
+          child: Switch(
+            value: auto,
+            activeColor: Sp.ac,
+            onChanged: (v) => quality.setAutoQuality(v),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _SettingRow(
+          label: 'Qualité de streaming',
+          subtitle: auto
+              ? 'Déterminée automatiquement par le réseau (actuelle : ${NetworkQualityService.labelFor(quality.currentQuality)})'
+              : 'Qualité actuelle : ${NetworkQualityService.labelFor(quality.currentQuality)}',
+          child: SizedBox(
+            width: 260,
+            child: DropdownButtonFormField<String>(
+              value: quality.manualQuality,
+              isExpanded: true,
+              dropdownColor: Sp.bg3,
+              style: TextStyle(color: Sp.t1, fontSize: 13),
+              iconEnabledColor: Sp.t2,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: Sp.bg4,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              items: NetworkQualityService.supportedQualities
+                  .map((q) => DropdownMenuItem<String>(
+                        value: q,
+                        child: Text(
+                          NetworkQualityService.labelFor(q),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: auto ? Sp.t3 : Sp.t1, fontSize: 13),
+                        ),
+                      ))
+                  .toList(),
+              onChanged: auto
+                  ? null
+                  : (v) {
+                      if (v != null) quality.setAudioQuality(v);
+                    },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ThemeConfig extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeNotifier>();
+    return _SettingRow(
+      label: 'Thème',
+      subtitle: 'Choisir entre l\'apparence sombre, claire ou celle du système',
+      child: SizedBox(
+        width: 260,
+        child: DropdownButtonFormField<ThemeMode>(
+          value: theme.mode,
+          isExpanded: true,
+          dropdownColor: Sp.bg3,
+          style: TextStyle(color: Sp.t1, fontSize: 13),
+          iconEnabledColor: Sp.t2,
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: Sp.bg4,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide.none,
+            ),
+          ),
+          items: const [
+            DropdownMenuItem(
+                value: ThemeMode.dark,
+                child: Text('Sombre', style: TextStyle(fontSize: 13))),
+            DropdownMenuItem(
+                value: ThemeMode.light,
+                child: Text('Clair', style: TextStyle(fontSize: 13))),
+            DropdownMenuItem(
+                value: ThemeMode.system,
+                child: Text('Système', style: TextStyle(fontSize: 13))),
+          ],
+          onChanged: (m) {
+            if (m != null) theme.setMode(m);
+          },
+        ),
+      ),
     );
   }
 }
@@ -232,13 +360,13 @@ class _UpdateConfigState extends State<_UpdateConfig> {
         ),
         onPressed: _checking ? null : () async {
           setState(() { _checking = true; _statusDesc = 'Recherche en cours...'; });
-          final updateUrl = await UpdaterService.checkForUpdate();
+          final update = await UpdaterService.checkForUpdate();
           if (!bc.mounted) return;
-          setState(() { _checking = false; _statusDesc = updateUrl != null ? 'Mise à jour trouvée !' : 'Vous êtes à jour.'; });
-          if (updateUrl != null) UpdaterDialog.showIfUpdateAvailable(bc, updateUrl);
+          setState(() { _checking = false; _statusDesc = update != null ? 'Mise à jour trouvée !' : 'Vous êtes à jour.'; });
+          if (update != null) UpdaterDialog.showIfUpdateAvailable(bc, update);
         },
         child: _checking
-          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Sp.t1))
+          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Sp.t1))
           : const Text('Vérifier', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
       ),
     );
@@ -291,9 +419,9 @@ class _SettingRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(color: Sp.t1, fontWeight: FontWeight.w600, fontSize: 14.5)),
+                Text(label, style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w600, fontSize: 14.5)),
                 const SizedBox(height: 3),
-                Text(subtitle, style: const TextStyle(color: Sp.t2, fontSize: 12.5)),
+                Text(subtitle, style: TextStyle(color: Sp.t2, fontSize: 12.5)),
               ],
             ),
           ),
@@ -381,15 +509,15 @@ class _QrDialogState extends State<_QrDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Connexion rapide', style: TextStyle(color: Sp.t1, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('Connexion rapide', style: TextStyle(color: Sp.t1, fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
-            const Text('Scannez ce code depuis l\'application mobile pour vous connecter instantanément.',
+            Text('Scannez ce code depuis l\'application mobile pour vous connecter instantanément.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Sp.t2, fontSize: 13.5, height: 1.4),
             ),
             const SizedBox(height: 24),
             if (_loading)
-              const SizedBox(height: 200, child: Center(child: CircularProgressIndicator(color: Sp.ac)))
+              SizedBox(height: 200, child: Center(child: CircularProgressIndicator(color: Sp.ac)))
             else if (_error || _qrData == null)
               const SizedBox(height: 200, child: Center(child: Text('Erreur lors de la génération du code', style: TextStyle(color: Colors.redAccent))))
             else

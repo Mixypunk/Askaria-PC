@@ -39,7 +39,7 @@ class _GenresPageState extends State<GenresPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,14 +49,14 @@ class _GenresPageState extends State<GenresPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Genres', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
-              Text('${_genres.length} genres', style: const TextStyle(color: Sp.t2, fontSize: 12)),
+              Text('Genres', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
+              Text('${_genres.length} genres', style: TextStyle(color: Sp.t2, fontSize: 12)),
             ],
           ),
         ),
         Expanded(
           child: _genres.isEmpty
-              ? const Center(child: Text('Aucun genre disponible', style: TextStyle(color: Sp.t3)))
+              ? Center(child: Text('Aucun genre disponible', style: TextStyle(color: Sp.t3)))
               : SingleChildScrollView(
                   padding: Sp.pagePaddingNoTop,
                   child: Wrap(
@@ -140,7 +140,7 @@ class _GenreCardState extends State<_GenreCard> {
                       child: Text(
                         widget.name[0].toUpperCase(),
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.15),
+                          color: Sp.t1.withValues(alpha: 0.15),
                           fontSize: 64,
                           fontWeight: FontWeight.w900,
                           fontFamily: 'Segoe UI',
@@ -164,10 +164,10 @@ class _GenreCardState extends State<_GenreCard> {
               const SizedBox(height: 11),
               Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
+                  style: TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
               const SizedBox(height: 3),
               Text('${widget.count} titres', textAlign: TextAlign.center,
-                  style: const TextStyle(color: Sp.t2, fontSize: 11.5)),
+                  style: TextStyle(color: Sp.t2, fontSize: 11.5)),
             ],
           ),
         ),

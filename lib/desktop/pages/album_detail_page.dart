@@ -79,7 +79,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
                     fit: BoxFit.cover,
                     memCacheWidth: 360,
                     memCacheHeight: 360,
-                    errorWidget: (_, __, ___) => const Icon(Icons.album_rounded, color: Sp.t3, size: 80),
+                    errorWidget: (_, __, ___) => Icon(Icons.album_rounded, color: Sp.t3, size: 80),
                   ),
                 ),
                 const SizedBox(width: 24),
@@ -88,17 +88,17 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('ALBUM', style: TextStyle(color: Sp.t2, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 1.0)),
+                      Text('ALBUM', style: TextStyle(color: Sp.t2, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 1.0)),
                       const SizedBox(height: 5),
                       Text(
                         widget.album.title,
-                        style: const TextStyle(fontFamily: 'Segoe UI', color: Sp.t1, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.7, height: 1.1),
+                        style: TextStyle(fontFamily: 'Segoe UI', color: Sp.t1, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.7, height: 1.1),
                         maxLines: 2, overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 7),
                       Text(
                         '${widget.album.artist}${widget.album.year != null ? ' • ${widget.album.year}' : ''}',
-                        style: const TextStyle(color: Sp.t2, fontSize: 12.5),
+                        style: TextStyle(color: Sp.t2, fontSize: 12.5),
                       ),
                       const SizedBox(height: 16),
                       // Actions (.di-acts)
@@ -132,7 +132,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Sp.bd))),
             margin: const EdgeInsets.only(bottom: 2),
-            child: const Row(
+            child: Row(
               children: [
                 SizedBox(width: 36, child: Text('#', style: TextStyle(color: Sp.t4, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.7))),
                 Expanded(child: Text('TITRE', style: TextStyle(color: Sp.t4, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.7))),
@@ -144,7 +144,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
 
           // Liste des titres
           _loading
-            ? const Padding(padding: EdgeInsets.only(top: 40), child: Center(child: CircularProgressIndicator(color: Sp.ac)))
+            ? Padding(padding: EdgeInsets.only(top: 40), child: Center(child: CircularProgressIndicator(color: Sp.ac)))
             : ListView.builder(
                 shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                 itemCount: _tracks.length,
@@ -203,7 +203,7 @@ class _TrackRowState extends State<_TrackRow> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
-            color: widget.isPlaying ? Sp.ac4 : (_hover ? Colors.white.withValues(alpha: 0.04) : Colors.transparent),
+            color: widget.isPlaying ? Sp.ac4 : (_hover ? Sp.t1.withValues(alpha: 0.04) : Colors.transparent),
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(
@@ -212,10 +212,10 @@ class _TrackRowState extends State<_TrackRow> {
               SizedBox(
                 width: 36,
                 child: widget.isPlaying
-                  ? const Icon(Icons.equalizer_rounded, color: Sp.ac, size: 16)
+                  ? Icon(Icons.equalizer_rounded, color: Sp.ac, size: 16)
                   : (_hover
-                      ? const Icon(Icons.play_arrow_rounded, color: Sp.t1, size: 18)
-                      : Text('${widget.index + 1}', style: const TextStyle(color: Sp.t3, fontSize: 12.5))),
+                      ? Icon(Icons.play_arrow_rounded, color: Sp.t1, size: 18)
+                      : Text('${widget.index + 1}', style: TextStyle(color: Sp.t3, fontSize: 12.5))),
               ),
               
               // Colonne Titre (1fr)
@@ -229,7 +229,7 @@ class _TrackRowState extends State<_TrackRow> {
                     ),
                     Text(
                       widget.track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Sp.t2, fontSize: 11.5),
+                      style: TextStyle(color: Sp.t2, fontSize: 11.5),
                     ),
                   ],
                 ),
@@ -238,7 +238,7 @@ class _TrackRowState extends State<_TrackRow> {
               // Colonne Durée (70px)
               SizedBox(
                 width: 70,
-                child: Text(widget.formatDuration(widget.track.duration), style: const TextStyle(color: Sp.t2, fontSize: 12), textAlign: TextAlign.right),
+                child: Text(widget.formatDuration(widget.track.duration), style: TextStyle(color: Sp.t2, fontSize: 12), textAlign: TextAlign.right),
               ),
 
               // Actions (42px)

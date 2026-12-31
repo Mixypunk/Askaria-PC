@@ -183,7 +183,7 @@ class _LyricsOverlayState extends State<LyricsOverlay>
       child: FadeTransition(
         opacity: _opacity,
         child: Container(
-          color: const Color(0xFF080808).withValues(alpha: 0.97),
+          color: Sp.bg0.withValues(alpha: 0.97),
           child: Column(
             children: [
               _buildHeader(player),
@@ -221,7 +221,7 @@ class _LyricsOverlayState extends State<LyricsOverlay>
                       width: 46,
                       height: 46,
                       color: Sp.bg4,
-                      child: const Icon(Icons.music_note_rounded, color: Sp.t3),
+                      child: Icon(Icons.music_note_rounded, color: Sp.t3),
                     ),
                   );
                 }),
@@ -233,7 +233,7 @@ class _LyricsOverlayState extends State<LyricsOverlay>
               children: [
                 Text(
                   player.song?.title ?? '—',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Sp.t1,
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600),
@@ -241,7 +241,7 @@ class _LyricsOverlayState extends State<LyricsOverlay>
                 const SizedBox(height: 2),
                 Text(
                   player.song?.artist ?? '—',
-                  style: const TextStyle(color: Sp.t2, fontSize: 11.5),
+                  style: TextStyle(color: Sp.t2, fontSize: 11.5),
                 ),
               ],
             ),
@@ -250,13 +250,13 @@ class _LyricsOverlayState extends State<LyricsOverlay>
             width: 33,
             height: 33,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: Sp.t1.withValues(alpha: 0.08),
               shape: BoxShape.circle,
             ),
             child: IconButton(
               padding: EdgeInsets.zero,
               icon:
-                  const Icon(Icons.close_rounded, color: Sp.t1, size: 16),
+                  Icon(Icons.close_rounded, color: Sp.t1, size: 16),
               onPressed: widget.onClose,
             ),
           ),
@@ -267,7 +267,7 @@ class _LyricsOverlayState extends State<LyricsOverlay>
 
   Widget _buildBody(_LyricsSnapshot player) {
     if (player.loading) {
-      return const Center(child: CircularProgressIndicator(color: Sp.ac));
+      return Center(child: CircularProgressIndicator(color: Sp.ac));
     }
 
     if (player.synced && player.syncedLines != null && player.syncedLines!.isNotEmpty) {
@@ -284,7 +284,7 @@ class _LyricsOverlayState extends State<LyricsOverlay>
       return _buildPlainLyrics(player.lyrics!);
     }
 
-    return const Center(
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -327,8 +327,8 @@ class _LyricsOverlayState extends State<LyricsOverlay>
                 color: isActive
                     ? Sp.t1
                     : isPast
-                        ? Colors.white.withValues(alpha: 0.13)
-                        : Colors.white.withValues(alpha: 0.25),
+                        ? Sp.t1.withValues(alpha: 0.13)
+                        : Sp.t1.withValues(alpha: 0.25),
                 height: 1.6,
               ),
               child: Text(text, textAlign: TextAlign.center),
@@ -347,7 +347,7 @@ class _LyricsOverlayState extends State<LyricsOverlay>
           constraints: const BoxConstraints(maxWidth: 620),
           child: Text(
             lines.join('\n'),
-            style: const TextStyle(color: Sp.t2, fontSize: 15, height: 1.9),
+            style: TextStyle(color: Sp.t2, fontSize: 15, height: 1.9),
             textAlign: TextAlign.start,
           ),
         ),
@@ -363,7 +363,7 @@ class _LyricsOverlayState extends State<LyricsOverlay>
           constraints: const BoxConstraints(maxWidth: 620),
           child: Text(
             text,
-            style: const TextStyle(color: Sp.t2, fontSize: 15, height: 1.9),
+            style: TextStyle(color: Sp.t2, fontSize: 15, height: 1.9),
           ),
         ),
       ),

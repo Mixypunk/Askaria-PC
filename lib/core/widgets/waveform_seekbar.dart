@@ -110,7 +110,7 @@ class _FallbackSeekbar extends StatelessWidget {
       value: progress,
       minHeight: 3,
       backgroundColor: Sp.bg3,
-      valueColor: const AlwaysStoppedAnimation(Sp.ac))));
+      valueColor: AlwaysStoppedAnimation(Sp.ac))));
 }
 
 // ── Painter waveform ──────────────────────────────────────────────────────────

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/player_provider.dart';
+import '../../core/services/server_status.dart';
+import '../../core/services/theme_notifier.dart';
 import '../../main.dart';
 import 'components/sidebar.dart';
 import 'components/player_bar.dart';
@@ -15,6 +17,7 @@ import 'pages/artists_page.dart';
 import 'pages/genres_page.dart';
 import 'pages/decades_page.dart';
 import 'pages/favourites_page.dart';
+import 'pages/offline_page.dart';
 import 'pages/playlists_page.dart';
 import 'pages/recently_played_page.dart';
 import 'pages/profile_page.dart';
@@ -53,6 +56,7 @@ class _AppDesktopState extends State<AppDesktop> {
       GenresPage(),
       DecadesPage(),
       FavouritesPage(),
+      OfflinePage(),
       PlaylistsPage(),
       PlaylistsPage(), // discovery → même page
       RecentlyPlayedPage(),
@@ -68,15 +72,16 @@ class _AppDesktopState extends State<AppDesktop> {
 
   Future<void> _checkUpdates() async {
     await Future.delayed(const Duration(seconds: 3));
-    final updateUrl = await UpdaterService.checkForUpdate();
-    if (updateUrl != null && mounted) {
-      UpdaterDialog.showIfUpdateAvailable(context, updateUrl);
+    final update = await UpdaterService.checkForUpdate();
+    if (update != null && mounted) {
+      UpdaterDialog.showIfUpdateAvailable(context, update);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final player = context.read<PlayerProvider>();
+    final isOffline = context.watch<ServerStatus>().isOffline;
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
@@ -88,12 +93,14 @@ class _AppDesktopState extends State<AppDesktop> {
       },
       child: Scaffold(
         backgroundColor: Sp.bg0,
-      appBar: const PreferredSize(
-        preferredSize: Size.fromHeight(kWindowCaptionHeight),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kWindowCaptionHeight),
         child: SizedBox(
           height: kWindowCaptionHeight,
           child: WindowCaption(
-            brightness: Brightness.dark,
+            brightness: ThemeNotifier.instance.isDark
+                ? Brightness.dark
+                : Brightness.light,
             backgroundColor: Sp.bg0,
           ),
         ),
@@ -102,6 +109,25 @@ class _AppDesktopState extends State<AppDesktop> {
         children: [
           Column(
             children: [
+              if (isOffline)
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+                  color: Sp.bg4,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.cloud_off_rounded,
+                          size: 13, color: Sp.t2),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Serveur hors ligne — lecture des titres téléchargés et des données en cache',
+                        style: TextStyle(color: Sp.t2, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

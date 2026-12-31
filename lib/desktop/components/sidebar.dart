@@ -5,7 +5,7 @@ import '../../core/services/api_service.dart';
 
 enum NavDest {
   home, search, songs, albums, artists, genres, decades,
-  favourites, playlists, discovery,
+  favourites, offline, playlists, discovery,
   recentlyPlayed, profile, settings,
 }
 
@@ -67,7 +67,7 @@ class _SidebarState extends State<Sidebar> {
                 ),
                 const SizedBox(width: 9),
                 RichText(
-                  text: const TextSpan(
+                  text: TextSpan(
                     text: 'Askaria',
                     style: TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3),
                     children: [TextSpan(text: '.', style: TextStyle(color: Sp.ac))],
@@ -108,6 +108,7 @@ class _SidebarState extends State<Sidebar> {
                         _Item(icon: Icons.music_note_rounded, label: 'Genres', dest: NavDest.genres, selected: widget.selectedDest, onTap: widget.onDestSelected),
                         _Item(icon: Icons.access_time_rounded, label: 'Décennies', dest: NavDest.decades, selected: widget.selectedDest, onTap: widget.onDestSelected),
                         _Item(icon: Icons.favorite_rounded, label: 'Favoris', dest: NavDest.favourites, selected: widget.selectedDest, onTap: widget.onDestSelected),
+                        _Item(icon: Icons.download_done_rounded, label: 'Hors-ligne', dest: NavDest.offline, selected: widget.selectedDest, onTap: widget.onDestSelected),
                         _Item(icon: Icons.public_rounded, label: 'Découverte', dest: NavDest.discovery, selected: widget.selectedDest, onTap: widget.onDestSelected),
                       ],
                     ),
@@ -120,7 +121,7 @@ class _SidebarState extends State<Sidebar> {
                     padding: const EdgeInsets.fromLTRB(18, 2, 8, 3),
                     child: Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text('PLAYLISTS',
                               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Sp.t4, letterSpacing: 0.1)),
                         ),
@@ -129,10 +130,10 @@ class _SidebarState extends State<Sidebar> {
                           child: Container(
                             width: 19, height: 19,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.08),
+                              color: Sp.t1.withValues(alpha: 0.08),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.add_rounded, color: Sp.t3, size: 13),
+                            child: Icon(Icons.add_rounded, color: Sp.t3, size: 13),
                           ),
                         ),
                       ],
@@ -140,7 +141,7 @@ class _SidebarState extends State<Sidebar> {
                   ),
                   // Liste des playlists
                   if (_playlists.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(18, 6, 8, 6),
                       child: Text('Aucune playlist', style: TextStyle(color: Sp.t3, fontSize: 11.5)),
                     )
@@ -192,7 +193,7 @@ class _Label extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 4, 8, 5),
       child: Text(text.toUpperCase(),
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Sp.t4, letterSpacing: 0.1)),
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Sp.t4, letterSpacing: 0.1)),
     );
   }
 }
@@ -215,8 +216,8 @@ class _ItemState extends State<_Item> {
     final isSelected = widget.dest == widget.selected;
     final color = isSelected ? Sp.t1 : (_hover ? Sp.t1 : Sp.t3);
     final bgColor = isSelected
-        ? Colors.white.withValues(alpha: 0.08)
-        : (_hover ? Colors.white.withValues(alpha: 0.04) : Colors.transparent);
+        ? Sp.t1.withValues(alpha: 0.08)
+        : (_hover ? Sp.t1.withValues(alpha: 0.04) : Colors.transparent);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -237,7 +238,7 @@ class _ItemState extends State<_Item> {
                   left: -10,
                   child: Container(
                     width: 2.5, height: 15,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: Sp.ac,
                       borderRadius: BorderRadius.horizontal(right: Radius.circular(2)),
                     ),
@@ -289,7 +290,7 @@ class _PlaylistItemState extends State<_PlaylistItem> {
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 0.5),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: _hover ? Colors.white.withValues(alpha: 0.04) : Colors.transparent,
+            color: _hover ? Sp.t1.withValues(alpha: 0.04) : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(
@@ -297,7 +298,7 @@ class _PlaylistItemState extends State<_PlaylistItem> {
               Container(
                 width: 28, height: 28,
                 decoration: BoxDecoration(color: Sp.bg4, borderRadius: BorderRadius.circular(4)),
-                child: const Icon(Icons.queue_music_rounded, color: Sp.t3, size: 14),
+                child: Icon(Icons.queue_music_rounded, color: Sp.t3, size: 14),
               ),
               const SizedBox(width: 8),
               Expanded(

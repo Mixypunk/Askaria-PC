@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,7 @@ import '../services/api_service.dart';
 import '../services/color_service.dart';
 import '../services/widget_service.dart';
 import '../services/eq_service.dart';
+import '../services/network_quality_service.dart';
 import '../services/websocket_service.dart';
 import '../services/lyrics_service.dart';
 import '../service_locator.dart';
@@ -38,6 +40,7 @@ class PlayerProvider extends ChangeNotifier {
   String? _error;
   bool _disposed = false;
   bool _hasScrobbled = false;
+  int _qualityGeneration = 0;
 
   // Lyrics
   String? _lyrics;
@@ -60,6 +63,50 @@ class PlayerProvider extends ChangeNotifier {
   bool get isPlaying => _isPlaying;
   bool get isLoading => _isLoading;
   bool get mounted => !_disposed;
+
+  /// Vrai si [path] pointe vers un fichier du dossier hors ligne.
+  bool _looksOffline(String? path) {
+    if (path == null) return false;
+    return path.contains('/offline/') || path.contains('\\offline\\');
+  }
+
+  /// Vrai si [path] désigne un fichier local lisible directement (hors
+  /// serveur `/music`).
+  bool _isDirectLocalPath(String? path) {
+    if (path == null || path.isEmpty) return false;
+    if (_looksOffline(path)) return true;
+    if (path.startsWith('file://')) return true;
+    if (path.startsWith('/') && !path.startsWith('/music')) return true;
+    if (RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path) && File(path).existsSync()) {
+      return true;
+    }
+    return false;
+  }
+
+  /// `true` quand le titre en cours est lu depuis le stockage hors ligne.
+  ///
+  /// Le [Song] courant peut être un objet « réseau » alors que le lecteur a
+  /// résolu un fichier local dans le dossier `offline` : on vérifie donc aussi
+  /// la présence du fichier téléchargé.
+  bool get isPlayingLocal {
+    final song = currentSong;
+    if (song == null) return false;
+    final fp = song.filepath;
+    if (_looksOffline(fp)) return true;
+    final dir = _api.offlineDirPath;
+    if (dir == null) return false;
+    final extRaw = (fp ?? '').split('.').last.toLowerCase();
+    final ext = (extRaw.isNotEmpty && extRaw.length <= 4 && extRaw != fp)
+        ? extRaw
+        : 'mp3';
+    try {
+      final safeHash = song.hash.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+      final sep = Platform.pathSeparator;
+      return File('$dir$sep$safeHash.$ext').existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
   Duration get position => _position;
   Duration get duration => _duration;
   PlayerRepeatMode get repeatMode => _repeatMode;
@@ -217,6 +264,45 @@ class PlayerProvider extends ChangeNotifier {
     _loadCrossfade();
     _loadSettings();
     _restoreQueue();
+    NetworkQualityService.instance.addListener(_onQualityChanged);
+  }
+
+  /// La qualité de streaming a changé : on reconstruit la file avec la
+  /// nouvelle qualité en conservant le titre et la position.
+  void _onQualityChanged() {
+    final song = currentSong;
+    if (song != null && mounted) {
+      final isLocal = _isDirectLocalPath(song.filepath) || isPlayingLocal;
+      if (!isLocal && !song.hash.startsWith('dz_')) {
+        _reloadPlaylistForQuality(song);
+      }
+    }
+  }
+
+  Future<void> _reloadPlaylistForQuality(Song song) async {
+    final generation = ++_qualityGeneration;
+    final playing = _isPlaying;
+    final position = _player.position;
+    final index = _player.currentIndex ?? _currentIndex;
+    final queue = List<Song>.from(_queue);
+    if (queue.isEmpty || index < 0 || index >= queue.length) return;
+    try {
+      final sources = await Future.wait(queue.map(_buildSourceAsync));
+      final queueUnchanged = _queue.length == queue.length &&
+          Iterable<int>.generate(queue.length)
+              .every((i) => _queue[i].hash == queue[i].hash);
+      if (!mounted || generation != _qualityGeneration ||
+          !queueUnchanged || currentSong?.hash != song.hash) return;
+      _playlist = ConcatenatingAudioSource(children: sources);
+      await _player.setAudioSource(
+        _playlist,
+        initialIndex: index,
+        initialPosition: position,
+      );
+      if (playing && mounted) await _player.play();
+    } catch (_) {
+      // Conserver la lecture en cours si le serveur ne peut pas changer le flux.
+    }
   }
 
   void _initPlayer() {
@@ -316,25 +402,61 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   // ── Construction de la playlist ────────────────────────────────────────
-  // Construit un AudioSource pour un titre (sync — utilise getStreamUrl)
-  // Si le fichier est stocké localement (offline), utilise le chemin local
-  AudioSource _buildSource(Song song) {
-    if (song.hash.startsWith('dz_') && song.filepath != null) {
-      return AudioSource.uri(
-        Uri.parse(song.filepath!),
-        tag: song.hash,
-      );
+  /// Construit la source audio en obtenant un stream token frais via await.
+  ///
+  /// Si le titre est présent dans le dossier `offline` (téléchargé ou
+  /// filepath déjà local), on lit le fichier local ; sinon on utilise
+  /// `buildStreamUrl` (jeton média frais, qualité courante).
+  Future<AudioSource> _buildSourceAsync(Song song) async {
+    String? localPath = song.filepath;
+
+    if (!_isDirectLocalPath(localPath) && !song.hash.startsWith('dz_')) {
+      final offlineDir = _api.offlineDirPath;
+      if (offlineDir != null) {
+        final extRaw = (song.filepath ?? '')
+            .split('.')
+            .last
+            .toLowerCase();
+        final ext = (extRaw.isNotEmpty &&
+                extRaw.length <= 4 &&
+                extRaw != song.filepath)
+            ? extRaw
+            : 'mp3';
+        final safeHash = song.hash.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+        final candidate = '$offlineDir${Platform.pathSeparator}$safeHash.$ext';
+        if (File(candidate).existsSync()) {
+          localPath = candidate;
+        }
+      }
     }
-    final localPath = song.filepath;
-    final isLocal   = localPath != null &&
-        (localPath.startsWith('/') || localPath.startsWith('file://')) &&
-        !localPath.startsWith('/music');  // /music = NAS, pas local
 
-    final uri = isLocal
-        ? Uri.file(localPath)
-        : Uri.parse(_api.getStreamUrl(song.hash, filepath: song.filepath));
+    final isLocal = _isDirectLocalPath(localPath);
+    final isDeezerPreview = song.hash.startsWith('dz_');
 
-    final headers = isLocal ? <String, String>{} : _api.authHeaders;
+    Uri uri;
+    if (isLocal && localPath != null) {
+      // Un chemin `file://` déjà formé ne doit pas être encapsulé une 2e fois.
+      uri = localPath.startsWith('file://')
+          ? Uri.parse(localPath)
+          : Uri.file(localPath);
+    } else if (isDeezerPreview && song.filepath != null) {
+      uri = Uri.parse(song.filepath!);
+    } else {
+      // Ne jamais envoyer un chemin local (offline/Windows) au serveur.
+      final fp = song.filepath;
+      final serverFilepath = fp != null &&
+              !_looksOffline(fp) &&
+              !RegExp(r'^[A-Za-z]:[\\/]').hasMatch(fp)
+          ? fp
+          : null;
+      final streamUrl = await _api.buildStreamUrl(
+        song.hash,
+        filepath: serverFilepath,
+      );
+      uri = Uri.parse(streamUrl);
+    }
+
+    final headers = (isLocal || isDeezerPreview) ? <String, String>{} : _api.authHeaders;
 
     return AudioSource.uri(
       uri,
@@ -344,15 +466,18 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   // Reconstruit toute la ConcatenatingAudioSource depuis _queue
-  Future<void> _rebuildPlaylist({int startIndex = 0}) async {
+  Future<void> _rebuildPlaylist({
+    int startIndex = 0,
+    Duration? position,
+  }) async {
     try {
-      final sources = _queue.map(_buildSource).toList();
+      final sources = await Future.wait(_queue.map(_buildSourceAsync));
       _playlist = ConcatenatingAudioSource(children: sources);
 
       await _player.setAudioSource(
         _playlist,
         initialIndex: startIndex,
-        initialPosition: Duration.zero,
+        initialPosition: position ?? Duration.zero,
       );
     } catch (e) {
       debugPrint('_rebuildPlaylist error: $e');
@@ -374,7 +499,7 @@ class PlayerProvider extends ChangeNotifier {
       } else if (!_queue.contains(song)) {
         _queue.add(song);
         _currentIndex = _queue.length - 1;
-        await _playlist.add(_buildSource(song));
+        await _playlist.add(await _buildSourceAsync(song));
         await _player.seek(Duration.zero, index: _currentIndex);
       } else {
         _currentIndex = _queue.indexOf(song);
@@ -406,7 +531,7 @@ class PlayerProvider extends ChangeNotifier {
               image: song.image,
             );
             _queue[_currentIndex] = updatedSong;
-            await _playlist.insert(_currentIndex + 1, _buildSource(updatedSong));
+            await _playlist.insert(_currentIndex + 1, await _buildSourceAsync(updatedSong));
             await _player.seek(currentPos, index: _currentIndex + 1);
             await _playlist.removeAt(_currentIndex);
             if (mounted) notifyListeners();
@@ -526,27 +651,27 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   // ── Queue management ───────────────────────────────────────────────────
-  void addToQueue(Song song) {
+  Future<void> addToQueue(Song song) async {
     if (!_queue.contains(song)) {
       _queue.add(song);
-      _playlist.add(_buildSource(song));
+      await _playlist.add(await _buildSourceAsync(song));
       notifyListeners();
     }
   }
 
-  void addNextInQueue(Song song) {
+  Future<void> addNextInQueue(Song song) async {
     final oldIdx = _queue.indexOf(song);
     if (oldIdx == _currentIndex) return; // Déjà en cours de lecture
     if (oldIdx != -1) {
       _queue.removeAt(oldIdx);
-      _playlist.removeRange(oldIdx, oldIdx + 1);
+      await _playlist.removeRange(oldIdx, oldIdx + 1);
       if (oldIdx < _currentIndex) {
         _currentIndex--;
       }
     }
     final insertAt = (_currentIndex + 1).clamp(0, _queue.length);
     _queue.insert(insertAt, song);
-    _playlist.insert(insertAt, _buildSource(song));
+    await _playlist.insert(insertAt, await _buildSourceAsync(song));
     if (insertAt <= _currentIndex) _currentIndex++;
     _persistQueue();
     notifyListeners();
@@ -762,8 +887,8 @@ class PlayerProvider extends ChangeNotifier {
       _queue = restored;
       _currentIndex = savedIndex.clamp(0, restored.length - 1);
 
-      // Reconstruire la playlist complète (évite le double addAll sur la playlist vide)
-      final sources = _queue.map(_buildSource).toList();
+      // Reconstruire la playlist complète (jeton média frais à chaque source)
+      final sources = await Future.wait(_queue.map(_buildSourceAsync));
       _playlist = ConcatenatingAudioSource(children: sources);
       await _player.setAudioSource(
         _playlist,
@@ -805,6 +930,7 @@ class PlayerProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    NetworkQualityService.instance.removeListener(_onQualityChanged);
     _sleepTimer?.cancel();
     _periodicTimer?.cancel();
     _crossfadeTimer?.cancel();

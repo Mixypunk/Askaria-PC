@@ -80,7 +80,7 @@ class _SearchPageState extends State<SearchPage> {
           child: Container(
             decoration: BoxDecoration(color: Sp.bg0.withValues(alpha: 0.6), shape: BoxShape.circle),
             child: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Sp.t1),
+              icon: Icon(Icons.arrow_back, color: Sp.t1),
               onPressed: () => setState(() => _selectedAlbum = null),
             ),
           ),
@@ -105,16 +105,16 @@ class _SearchPageState extends State<SearchPage> {
               controller: _controller,
               autofocus: true,
               onChanged: _onSearchChanged,
-              style: const TextStyle(color: Sp.t1, fontSize: 13.5),
+              style: TextStyle(color: Sp.t1, fontSize: 13.5),
               decoration: InputDecoration(
                 hintText: 'Rechercher un album, artiste...',
-                hintStyle: const TextStyle(color: Sp.t3),
-                prefixIcon: const Icon(Icons.search_rounded, color: Sp.t3, size: 20),
+                hintStyle: TextStyle(color: Sp.t3),
+                prefixIcon: Icon(Icons.search_rounded, color: Sp.t3, size: 20),
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 13),
                 suffixIcon: _controller.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear_rounded, color: Sp.t3, size: 20),
+                      icon: Icon(Icons.clear_rounded, color: Sp.t3, size: 20),
                       onPressed: () { _controller.clear(); _onSearchChanged(''); },
                     )
                   : null,
@@ -129,7 +129,7 @@ class _SearchPageState extends State<SearchPage> {
           child: Row(
             children: [
               ChoiceChip(
-                label: const Text('Askaria', style: TextStyle(fontSize: 13, color: Sp.t1)),
+                label: Text('Askaria', style: TextStyle(fontSize: 13, color: Sp.t1)),
                 selected: _filter == 'all',
                 selectedColor: Sp.ac.withValues(alpha: 0.2),
                 backgroundColor: Sp.bg2,
@@ -138,7 +138,7 @@ class _SearchPageState extends State<SearchPage> {
               ),
               const SizedBox(width: 8),
               ChoiceChip(
-                label: const Text('Deezer', style: TextStyle(fontSize: 13, color: Sp.t1)),
+                label: Text('Deezer', style: TextStyle(fontSize: 13, color: Sp.t1)),
                 selected: _filter == 'deezer',
                 selectedColor: Sp.ac.withValues(alpha: 0.2),
                 backgroundColor: Sp.bg2,
@@ -151,9 +151,9 @@ class _SearchPageState extends State<SearchPage> {
         const SizedBox(height: 16),
 
         if (_loading)
-          const Expanded(child: Center(child: CircularProgressIndicator(color: Sp.ac)))
+          Expanded(child: Center(child: CircularProgressIndicator(color: Sp.ac)))
         else if (_query.isEmpty)
-          const Expanded(child: _EmptySearchState())
+          Expanded(child: _EmptySearchState())
         else
           Expanded(
             child: SingleChildScrollView(
@@ -163,7 +163,7 @@ class _SearchPageState extends State<SearchPage> {
                 children: [
                   // Albums
                   if (_albums.isNotEmpty) ...[
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(bottom: 13),
                       child: Text('Albums', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1)),
                     ),
@@ -185,7 +185,7 @@ class _SearchPageState extends State<SearchPage> {
                   if (_songs.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: 13),
-                      child: Text('Chansons (${_songs.length})', style: const TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1)),
+                      child: Text('Chansons (${_songs.length})', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1)),
                     ),
                     ...List.generate(
                       _songs.length > 50 ? 50 : _songs.length,
@@ -212,7 +212,7 @@ class _SearchPageState extends State<SearchPage> {
                   ],
 
                   if (_songs.isEmpty && _albums.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 64),
                       child: Center(
                         child: Text('Aucun résultat trouvé', style: TextStyle(color: Sp.t3, fontSize: 15)),
@@ -259,7 +259,7 @@ class _SongRowState extends State<_SongRow> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           margin: const EdgeInsets.only(bottom: 2),
           decoration: BoxDecoration(
-            color: widget.isPlaying ? Sp.ac4 : (_hover ? Colors.white.withValues(alpha: 0.04) : Colors.transparent),
+            color: widget.isPlaying ? Sp.ac4 : (_hover ? Sp.t1.withValues(alpha: 0.04) : Colors.transparent),
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(
@@ -280,7 +280,7 @@ class _SongRowState extends State<_SongRow> {
                   errorWidget: (_, __, ___) => Container(
                     width: 38, height: 38,
                     color: Sp.bg4,
-                    child: const Icon(Icons.music_note_rounded, color: Sp.t3, size: 20),
+                    child: Icon(Icons.music_note_rounded, color: Sp.t3, size: 20),
                   ),
                 );
               }),
@@ -300,12 +300,12 @@ class _SongRowState extends State<_SongRow> {
                     ),
                     Text(
                       widget.song.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Sp.t2, fontSize: 11.5),
+                      style: TextStyle(color: Sp.t2, fontSize: 11.5),
                     ),
                   ],
                 ),
               ),
-              if (_hover) const Icon(Icons.play_arrow_rounded, color: Sp.t1, size: 20),
+              if (_hover) Icon(Icons.play_arrow_rounded, color: Sp.t1, size: 20),
               
               const SizedBox(width: 12),
               IconButton(
@@ -328,7 +328,7 @@ class _EmptySearchState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

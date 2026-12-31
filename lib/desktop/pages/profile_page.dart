@@ -62,14 +62,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     return SingleChildScrollView(
       padding: Sp.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Mon profil',
+          Text('Mon profil',
               style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
           const SizedBox(height: 24),
           // Grid 2 colonnes
@@ -160,7 +160,7 @@ class _AvatarCard extends StatelessWidget {
             children: [
               Container(
                 width: 100, height: 100,
-                decoration: const BoxDecoration(color: Sp.bg4, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: Sp.bg4, shape: BoxShape.circle),
                 clipBehavior: Clip.antiAlias,
                 child: userId != null
                     ? CachedNetworkImage(
@@ -170,11 +170,11 @@ class _AvatarCard extends StatelessWidget {
                         memCacheHeight: 200,
                         fit: BoxFit.cover,
                         errorWidget: (_, __, ___) => Center(
-                          child: Text(initials, style: const TextStyle(color: Sp.t1, fontSize: 32, fontWeight: FontWeight.w700)),
+                          child: Text(initials, style: TextStyle(color: Sp.t1, fontSize: 32, fontWeight: FontWeight.w700)),
                         ),
                       )
                     : Center(
-                        child: Text(initials, style: const TextStyle(color: Sp.t1, fontSize: 32, fontWeight: FontWeight.w700))),
+                        child: Text(initials, style: TextStyle(color: Sp.t1, fontSize: 32, fontWeight: FontWeight.w700))),
               ),
               Positioned(
                 bottom: 0, right: 0,
@@ -182,7 +182,7 @@ class _AvatarCard extends StatelessWidget {
                   onTap: () => _pickAvatar(context),
                   child: Container(
                     width: 28, height: 28,
-                    decoration: const BoxDecoration(color: Sp.ac, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Sp.ac, shape: BoxShape.circle),
                     child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 14),
                   ),
                 ),
@@ -190,7 +190,7 @@ class _AvatarCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Text(name, style: const TextStyle(fontFamily: 'Segoe UI', fontSize: 18, fontWeight: FontWeight.w700, color: Sp.t1)),
+          Text(name, style: TextStyle(fontFamily: 'Segoe UI', fontSize: 18, fontWeight: FontWeight.w700, color: Sp.t1)),
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
@@ -199,7 +199,7 @@ class _AvatarCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(role.toUpperCase(),
-                style: const TextStyle(color: Sp.ac, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                style: TextStyle(color: Sp.ac, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
           ),
         ],
       ),
@@ -213,19 +213,19 @@ class _AvatarCard extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Sp.bg2,
-        title: const Text('Chemin de l\'image', style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w700)),
+        title: Text('Chemin de l\'image', style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          style: const TextStyle(color: Sp.t1, fontSize: 13),
-          decoration: const InputDecoration(
+          style: TextStyle(color: Sp.t1, fontSize: 13),
+          decoration: InputDecoration(
             hintText: 'C:\\Users\\...\\photo.jpg',
             hintStyle: TextStyle(color: Sp.t3),
           ),
           onSubmitted: (v) => Navigator.of(ctx).pop(v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annuler', style: TextStyle(color: Sp.t2))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text('Annuler', style: TextStyle(color: Sp.t2))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Sp.ac),
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
@@ -312,7 +312,7 @@ class _HeatmapCard extends StatelessWidget {
           const _SectionLabel("Activité d'écoute"),
           const SizedBox(height: 14),
           if (heatmap.isEmpty)
-            const Center(child: Text("Aucune donnée d'activité", style: TextStyle(color: Sp.t3)))
+            Center(child: Text("Aucune donnée d'activité", style: TextStyle(color: Sp.t3)))
           else
             Wrap(
               spacing: 4, runSpacing: 4,
@@ -403,7 +403,7 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(text.toUpperCase(),
-        style: const TextStyle(color: Sp.t3, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.1));
+        style: TextStyle(color: Sp.t3, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.1));
   }
 }
 
@@ -432,10 +432,10 @@ class _ProfField extends StatelessWidget {
               controller: ctrl,
               obscureText: obscure,
               maxLines: obscure ? 1 : maxLines,
-              style: const TextStyle(color: Sp.t1, fontSize: 14),
+              style: TextStyle(color: Sp.t1, fontSize: 14),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: const TextStyle(color: Sp.t4),
+                hintStyle: TextStyle(color: Sp.t4),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,

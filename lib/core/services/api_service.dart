@@ -9,7 +9,42 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/song.dart';
 import '../models/album.dart';
+import 'api_cache_service.dart';
+import 'network_quality_service.dart';
+import 'resilient_http_client.dart';
+import 'server_status.dart';
 import 'websocket_service.dart';
+
+/// Paramètres de récupération exposés par `GET /auth/recover/status`.
+class AccountRecoveryStatus {
+  final bool enabled;
+  final int codeTtlMinutes;
+  final int minPasswordLength;
+  final int requestCooldownSeconds;
+
+  const AccountRecoveryStatus({
+    required this.enabled,
+    required this.codeTtlMinutes,
+    required this.minPasswordLength,
+    required this.requestCooldownSeconds,
+  });
+
+  factory AccountRecoveryStatus.fromJson(Map<String, dynamic> json) {
+    return AccountRecoveryStatus(
+      enabled: json['enabled'] == true,
+      codeTtlMinutes: _recoveryAsInt(json['code_ttl_minutes'], 15),
+      minPasswordLength: _recoveryAsInt(json['min_password_length'], 8),
+      requestCooldownSeconds:
+          _recoveryAsInt(json['request_cooldown_seconds'], 60),
+    );
+  }
+}
+
+int _recoveryAsInt(dynamic value, int fallback) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse('${value ?? ''}') ?? fallback;
+}
 
 class SwingApiService {
   static final SwingApiService _instance = SwingApiService._internal();
@@ -25,6 +60,18 @@ class SwingApiService {
   Future<bool>? _refreshInFlight;
   bool _sessionExpiryNotified = false;
   int _authGeneration = 0;
+  bool _canDownload = false;
+
+  /// Dossier racine des fichiers hors ligne (initialisé par [initOfflineDir]).
+  String? offlineDirPath;
+
+  final ResilientHttpClient _client = ResilientHttpClient();
+
+  /// Dernière erreur rencontrée par [downloadTrack] (affichée par l'UI).
+  String? lastDownloadError;
+
+  /// Hashes dont le téléchargement hors ligne doit être interrompu.
+  final Set<String> _cancelledDownloads = {};
 
   static const Duration _streamTokenMargin = Duration(minutes: 2);
 
@@ -36,9 +83,11 @@ class SwingApiService {
   void setCustomBaseUrl(String url) {
     if (url.isEmpty) return;
     _baseUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+    ServerStatus.instance.configure(_baseUrl);
   }
 
   bool get isLoggedIn => _accessToken != null;
+  bool get canDownload => _canDownload;
 
   // Headers avec Bearer token (format utilisé par l'app officielle)
   Map<String, String> get _headers => {
@@ -87,7 +136,15 @@ class SwingApiService {
     final generation = _authGeneration;
     final now = DateTime.now();
     try {
-      final r = await _authedGet(Uri.parse('$_baseUrl/auth/stream-token'));
+      // Pas de cache disque pour les jetons média : une réponse périmée ne
+      // doit jamais être resservie hors ligne.
+      final r = await _authedRequest(
+        () => _client.get(
+          Uri.parse('$_baseUrl/auth/stream-token'),
+          headers: _headers,
+        ),
+      );
+      if (r.statusCode == 200) ServerStatus.instance.markOnline();
       if (r.statusCode == 200 && generation == _authGeneration) {
         final data = json.decode(r.body);
         final token = data['stream_token']?.toString();
@@ -107,7 +164,9 @@ class SwingApiService {
           return token;
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      if (_isNetworkError(e)) ServerStatus.instance.markOffline();
+    }
     // Aucun repli sur l'access token : il ne doit JAMAIS apparaître dans une
     // URL. Le cas échéant les lectures s'authentifient par l'en-tête
     // Authorization (`authHeaders`).
@@ -124,6 +183,7 @@ class SwingApiService {
     final prefs = await SharedPreferences.getInstance();
     _baseUrl = prefs.getString('server_url') ?? 'https://askaria-music.duckdns.org';
     if (_baseUrl.endsWith('/')) _baseUrl = _baseUrl.substring(0, _baseUrl.length - 1);
+    ServerStatus.instance.configure(_baseUrl);
     _accessToken  = await _secureStorage.read(key: 'access_token');
     _refreshToken = await _secureStorage.read(key: 'refresh_token');
     // Migration depuis SharedPreferences (ancienne version)
@@ -156,6 +216,7 @@ class SwingApiService {
       return false;
     }
     _baseUrl = trimmed;
+    ServerStatus.instance.configure(_baseUrl);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('server_url', _baseUrl);
     return true;
@@ -191,6 +252,9 @@ class SwingApiService {
         // L'app officielle utilise "accesstoken" (sans underscore)
         final token = data['accesstoken'] ?? data['access_token'] ?? data['token'];
         if (token != null) {
+          final user = data['user'];
+          _canDownload =
+              user is Map && user['can_download'] == true;
           await _storeTokens(token.toString(), 
             (data['refreshtoken'] ?? data['refresh_token'])?.toString());
           _onNewSession();
@@ -229,6 +293,8 @@ class SwingApiService {
         final data = json.decode(response.body);
         final token = data['accesstoken'] ?? data['access_token'] ?? data['token'];
         if (token != null) {
+          final user = data['user'];
+          _canDownload = user is Map && user['can_download'] == true;
           await _storeTokens(token.toString(),
             (data['refreshtoken'] ?? data['refresh_token'])?.toString());
           _onNewSession();
@@ -238,6 +304,126 @@ class SwingApiService {
       }
     } catch (_) {}
     return false;
+  }
+
+  // ── RÉCUPÉRATION DE COMPTE ─────────────────────────────────────────────
+  Map<String, dynamic> _recoveryJson(http.Response r) {
+    try {
+      final decoded = json.decode(r.body);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return {};
+  }
+
+  /// Récupère la configuration de récupération du serveur.
+  /// Retourne `null` si le serveur est injoignable (état inconnu).
+  Future<AccountRecoveryStatus?> fetchAccountRecoveryStatus() async {
+    try {
+      final r = await _client
+          .get(Uri.parse('$_baseUrl/auth/recover/status'))
+          .timeout(const Duration(seconds: 8));
+      if (r.statusCode == 200) {
+        return AccountRecoveryStatus.fromJson(_recoveryJson(r));
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Indique si le serveur a configuré l'envoi d'emails.
+  /// Retourne `null` si le serveur est injoignable (état inconnu).
+  Future<bool?> isAccountRecoveryEnabled() async {
+    final status = await fetchAccountRecoveryStatus();
+    return status?.enabled;
+  }
+
+  /// Demande l'envoi du nom d'utilisateur + code de réinitialisation.
+  ///
+  /// Retourne le message générique du serveur. Lève une [Exception] avec un
+  /// message lisible en cas d'erreur (email invalide, trop de demandes, etc.).
+  Future<String> requestAccountRecovery(String email) async {
+    http.Response r;
+    try {
+      r = await _client.post(
+        Uri.parse('$_baseUrl/auth/recover'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'email': email.trim()}),
+      ).timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    } on SocketException {
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    } on http.ClientException {
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    }
+
+    final data = _recoveryJson(r);
+    if (r.statusCode == 200) {
+      return data['message']?.toString() ??
+          'Si un compte est associé à cette adresse, un email vient d\'être envoyé.';
+    }
+    if (r.statusCode == 503) {
+      throw Exception(data['detail']?.toString() ??
+          'La récupération par email n\'est pas configurée sur ce serveur.');
+    }
+    if (r.statusCode == 429) {
+      throw Exception(data['detail']?.toString() ??
+          'Trop de demandes. Réessayez dans quelques minutes.');
+    }
+    throw Exception(data['detail']?.toString() ??
+        'Impossible d\'envoyer la demande (HTTP ${r.statusCode}).');
+  }
+
+  /// Vérifie le code reçu par email et définit le nouveau mot de passe.
+  ///
+  /// En cas de succès, les nouveaux jetons sont enregistrés : l'utilisateur
+  /// est directement connecté.
+  Future<bool> resetPasswordWithCode({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    http.Response r;
+    try {
+      r = await _client.post(
+        Uri.parse('$_baseUrl/auth/reset-password'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'email': email.trim(),
+          'code': code.trim().replaceAll(' ', ''),
+          'new_password': newPassword,
+        }),
+      ).timeout(const Duration(seconds: 25));
+    } on TimeoutException {
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    } on SocketException {
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    } on http.ClientException {
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    }
+
+    final data = _recoveryJson(r);
+    if (r.statusCode == 200) {
+      final token =
+          data['accesstoken'] ?? data['access_token'] ?? data['token'];
+      if (token == null) {
+        throw Exception('Réponse du serveur invalide.');
+      }
+      final u = data['user'];
+      _canDownload = u is Map && u['can_download'] == true;
+      await _storeTokens(
+        token.toString(),
+        (data['refreshtoken'] ?? data['refresh_token'])?.toString(),
+      );
+      _onNewSession();
+      unawaited(_getStreamToken());
+      return true;
+    }
+    if (r.statusCode == 429) {
+      throw Exception(data['detail']?.toString() ??
+          'Trop de tentatives. Réessayez dans quelques minutes.');
+    }
+    throw Exception(data['detail']?.toString() ??
+        'Code invalide ou expiré. Demandez un nouveau code.');
   }
 
   Future<void> logout() async {
@@ -264,6 +450,7 @@ class SwingApiService {
     _refreshInFlight = null;
     _authGeneration++;
     _sessionExpiryNotified = false;
+    _canDownload = false;
     await _secureStorage.delete(key: 'access_token');
     await _secureStorage.delete(key: 'refresh_token');
   }
@@ -330,6 +517,7 @@ class SwingApiService {
     _sessionExpiryNotified = true;
     _accessToken = null;
     _refreshToken = null;
+    _canDownload = false;
     _invalidateStreamToken();
     _streamTokenInFlight = null;
     _authGeneration++;
@@ -353,21 +541,65 @@ class SwingApiService {
     return r;
   }
 
-  // Requête GET avec retry automatique si 401
-  Future<http.Response> _authedGet(Uri uri) => _authedRequest(
-        () => http.get(uri, headers: _headers).timeout(const Duration(seconds: 10)),
+  /// Vrai si l'exception traduit une panne réseau (serveur injoignable).
+  static bool _isNetworkError(Object e) =>
+      e is SocketException ||
+      e is TimeoutException ||
+      e is http.ClientException;
+
+  // Requête GET avec retry automatique si 401, cache hors-ligne et suivi de
+  // l'état du serveur.
+  Future<http.Response> _authedGet(Uri uri) async {
+    final url = uri.toString();
+    try {
+      final r = await _authedRequest(
+        () => _client.get(uri, headers: _headers),
       );
+      if (r.statusCode == 200) {
+        ServerStatus.instance.markOnline();
+        unawaited(ApiCacheService.instance.saveResponse(url, r.body));
+      }
+      return r;
+    } catch (e) {
+      if (_isNetworkError(e)) {
+        ServerStatus.instance.markOffline();
+        // Mode hors-ligne : resservir la dernière réponse connue si possible.
+        final cached = await ApiCacheService.instance.getCachedResponse(url);
+        if (cached != null) {
+          return http.Response(cached, 200,
+              headers: {'content-type': 'application/json; charset=utf-8'});
+        }
+      }
+      rethrow;
+    }
+  }
 
   // Requête POST avec retry automatique si 401
-  Future<http.Response> _authedPost(Uri uri, {Object? body}) => _authedRequest(
-        () => http.post(uri, headers: _headers, body: body)
-            .timeout(const Duration(seconds: 10)),
+  Future<http.Response> _authedPost(Uri uri, {Object? body}) async {
+    try {
+      final r = await _authedRequest(
+        () => _client.post(uri, headers: _headers, body: body),
       );
+      ServerStatus.instance.markOnline();
+      return r;
+    } catch (e) {
+      if (_isNetworkError(e)) ServerStatus.instance.markOffline();
+      rethrow;
+    }
+  }
 
-  Future<http.Response> _authedPatch(Uri uri, {Object? body}) => _authedRequest(
-        () => http.patch(uri, headers: _headers, body: body)
-            .timeout(const Duration(seconds: 10)),
+  Future<http.Response> _authedPatch(Uri uri, {Object? body}) async {
+    try {
+      final r = await _authedRequest(
+        () => _client.patch(uri, headers: _headers, body: body),
       );
+      ServerStatus.instance.markOnline();
+      return r;
+    } catch (e) {
+      if (_isNetworkError(e)) ServerStatus.instance.markOffline();
+      rethrow;
+    }
+  }
 
   Future<bool> checkAuth() async {
     // Pas de token du tout → login obligatoire
@@ -376,6 +608,12 @@ class SwingApiService {
       final response = await _authedGet(Uri.parse('$_baseUrl/auth/user'))
           .timeout(const Duration(seconds: 6));
       if (response.statusCode == 200) {
+        try {
+          final data = json.decode(response.body);
+          if (data is Map && data['can_download'] != null) {
+            _canDownload = data['can_download'] == true;
+          }
+        } catch (_) {}
         if (!_hasValidStreamToken) unawaited(_getStreamToken());
         return true;
       }
@@ -409,22 +647,96 @@ class SwingApiService {
 
   // ── SONGS (POST /folder) ───────────────────────────────────────────────
   Future<List<Song>> getSongs({int start = 0, int limit = 500}) async {
-    try {
-      final response = await _authedPost(Uri.parse('$_baseUrl/folder'),
-        body: json.encode({
-          'folder': '/music/',
-          'start': start,
-          'limit': limit,
-        }),
-      );
-      if (response.statusCode != 200) return [];
-      final data = json.decode(response.body);
+    final uri = Uri.parse('$_baseUrl/folder');
+    final body = json.encode({
+      'folder': '/music/',
+      'start': start,
+      'limit': limit,
+    });
+    // POST de lecture : réponse mise en cache pour rester consultable hors
+    // ligne (contrairement aux POST de mutation).
+    final cacheKey = '$uri?start=$start&limit=$limit';
+    List<Song> parse(String raw) {
+      final data = json.decode(raw);
       final items = data['tracks'] ?? [];
       return (items as List).map((e) => Song.fromJson(e)).toList();
+    }
+
+    try {
+      final response = await _authedPost(uri, body: body);
+      if (response.statusCode != 200) return [];
+      unawaited(ApiCacheService.instance.saveResponse(cacheKey, response.body));
+      return parse(response.body);
     } catch (e) {
+      if (_isNetworkError(e)) {
+        final cached =
+            await ApiCacheService.instance.getCachedResponse(cacheKey);
+        if (cached != null) {
+          try {
+            return parse(cached);
+          } catch (_) {}
+        }
+      }
       debugPrint('getSongs error: $e');
       return [];
     }
+  }
+
+  /// Récupère **toute** la bibliothèque en enchaînant les pages.
+  ///
+  /// Les endpoints plafonnent à `limit` (souvent 500) : sans pagination, une
+  /// bibliothèque plus grande était silencieusement tronquée. La boucle
+  /// s'arrête dès qu'une page est incomplète, qu'un hash est déjà connu
+  /// (serveur ignorant `start`) ou après [maxPages] (garde-fou).
+  Future<List<Song>> getAllSongs({int pageSize = 500, int maxPages = 40}) async {
+    final all = <Song>[];
+    final seen = <String>{};
+    for (var page = 0; page < maxPages; page++) {
+      final batch = await getSongs(start: all.length, limit: pageSize);
+      var added = 0;
+      for (final s in batch) {
+        if (seen.add(s.hash)) {
+          all.add(s);
+          added++;
+        }
+      }
+      if (batch.length < pageSize || added == 0) break;
+    }
+    return all;
+  }
+
+  Future<List<Album>> getAllAlbums({int pageSize = 200, int maxPages = 40}) async {
+    final all = <Album>[];
+    final seen = <String>{};
+    for (var page = 0; page < maxPages; page++) {
+      final batch = await getAlbums(start: all.length, limit: pageSize);
+      var added = 0;
+      for (final a in batch) {
+        if (seen.add(a.hash)) {
+          all.add(a);
+          added++;
+        }
+      }
+      if (batch.length < pageSize || added == 0) break;
+    }
+    return all;
+  }
+
+  Future<List<Artist>> getAllArtists({int pageSize = 500, int maxPages = 40}) async {
+    final all = <Artist>[];
+    final seen = <String>{};
+    for (var page = 0; page < maxPages; page++) {
+      final batch = await getArtists(start: all.length, limit: pageSize);
+      var added = 0;
+      for (final a in batch) {
+        if (seen.add(a.hash)) {
+          all.add(a);
+          added++;
+        }
+      }
+      if (batch.length < pageSize || added == 0) break;
+    }
+    return all;
   }
 
   // ── SEARCH ─────────────────────────────────────────────────────────────
@@ -712,13 +1024,29 @@ class SwingApiService {
   }
 
   // ── STREAM / IMAGES ────────────────────────────────────────────────────
+  /// Convertit la qualité choisie en paramètre `bitrate` du endpoint legacy.
+  /// `0` = fichier original sans transcodage (FLAC/WAV/AIFF conservés tels
+  /// quels).
+  static String bitrateForQuality(String quality) {
+    switch (quality) {
+      case 'low':
+        return '128';
+      case 'medium':
+        return '192';
+      case 'lossless':
+        return '0';
+      default:
+        return '320';
+    }
+  }
+
   // Format officiel: {baseUrl}file/{trackhash}/legacy
   // Utilise le stream token (courte durée) plutôt que l'access token
   Future<String> buildStreamUrl(String trackHash,
-      {String? filepath, String quality = 'high'}) async {
-    final bitrate = quality == 'low' ? '96'
-                  : quality == 'medium' ? '192'
-                  : '0';
+      {String? filepath, String? quality}) async {
+    final effectiveQuality =
+        quality ?? NetworkQualityService.instance.currentQuality;
+    final bitrate = bitrateForQuality(effectiveQuality);
     final token = await _getStreamToken();
     final path = (filepath != null && filepath.isNotEmpty)
         ? 'filepath=${Uri.encodeComponent(filepath)}&'
@@ -729,14 +1057,14 @@ class SwingApiService {
 
   // Compatibilité sync (utilisé dans les endroits qui ne peuvent pas await)
   String getStreamUrl(String trackHash,
-      {String? filepath, String quality = 'high'}) {
+      {String? filepath, String? quality}) {
     // Renouvelle proactivement le jeton média en arrière-plan s'il a expiré.
     if (_accessToken != null && !_hasValidStreamToken) {
       unawaited(_getStreamToken());
     }
-    final bitrate = quality == 'low' ? '96'
-                  : quality == 'medium' ? '192'
-                  : '0';
+    final effectiveQuality =
+        quality ?? NetworkQualityService.instance.currentQuality;
+    final bitrate = bitrateForQuality(effectiveQuality);
     // Jamais de repli sur l'access token en query : s'il n'y a pas de stream
     // token valide, l'URL part sans `token` et l'en-tête Authorization prend
     // le relais.
@@ -959,170 +1287,386 @@ class SwingApiService {
     return null;
   }
   // ── TÉLÉCHARGEMENT OFFLINE ───────────────────────────────────────────────────
-  static const _allowedAudioExts = {'mp3', 'flac', 'm4a', 'aac', 'ogg', 'wav', 'opus'};
-
-  /// Assainit le hash pour interdire le path traversal (n'autorise que [a-zA-Z0-9_-])
-  String _sanitizeHash(String hash) {
-    final clean = hash.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
-    if (clean.isEmpty) {
-      throw ArgumentError('Hash audio invalide');
-    }
-    return clean;
-  }
-
-  /// Assainit l'extension audio
-  String _sanitizeExt(String? filepath) {
-    if (filepath == null || filepath.isEmpty) return 'mp3';
-    final raw = filepath.split('.').last.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-    return _allowedAudioExts.contains(raw) ? raw : 'mp3';
-  }
+  /// Marge de sécurité conservée libre sur le disque avant un téléchargement.
+  static const int _downloadStorageMargin = 20 * 1024 * 1024;
 
   String getDownloadUrl(String hash) => '$_baseUrl/download/$hash';
 
-  /// Envoie une requête de téléchargement authentifiée par le jeton média
-  /// (en-tête Authorization, jamais en query) avec un retry unique si le
-  /// serveur répond 401 (jeton média expiré/révoqué).
+  /// Assainit le hash pour interdire le path traversal (n'autorise que
+  /// `[a-zA-Z0-9_-]`). Utilisé pour tous les noms de fichiers hors ligne.
+  static String sanitizeHash(String hash) =>
+      hash.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+
+  String? _cachedAvailableBytes;
+  DateTime _availableBytesAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Prépare le dossier hors ligne et mémorise son chemin dans [offlineDirPath].
+  Future<Directory> _ensureOfflineDir() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final offlineDir = Directory('${dir.path}${Platform.pathSeparator}offline');
+    if (!await offlineDir.exists()) {
+      await offlineDir.create(recursive: true);
+    }
+    offlineDirPath = offlineDir.path;
+    return offlineDir;
+  }
+
+  /// Télécharge via le jeton média dédié (en-tête Authorization, jamais en
+  /// query) avec un retry unique si le jeton a expiré (401). Ne retombe
+  /// jamais sur l'access token.
   Future<http.StreamedResponse> _sendDownloadRequest(
-      http.Client client, Uri uri) async {
+      Uri uri, int existing) async {
     Future<http.StreamedResponse> attempt() async {
       final streamToken = await _getStreamToken();
       final req = http.Request('GET', uri);
       if (streamToken.isNotEmpty) {
         req.headers['Authorization'] = 'Bearer $streamToken';
       }
-      return client.send(req);
+      if (existing > 0) req.headers['Range'] = 'bytes=$existing-';
+      return _client.send(req);
     }
 
-    var response = await attempt();
-    if (response.statusCode == 401) {
-      try { await response.stream.drain<void>(); } catch (_) {}
+    var streamed = await attempt();
+    if (streamed.statusCode == 401) {
+      try { await streamed.stream.drain<void>(); } catch (_) {}
       _invalidateStreamToken();
       _streamTokenInFlight = null;
-      response = await attempt();
+      streamed = await attempt();
     }
-    return response;
+    return streamed;
   }
 
   Future<String?> downloadTrack(Song song, {
     void Function(int received, int total)? onProgress,
   }) async {
-    http.Client? client;
+    lastDownloadError = null;
+    File? partFile;
     IOSink? sink;
+    bool cancelled = false;
+    final cleanHash = sanitizeHash(song.hash);
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final offlineDir = Directory('${dir.path}/offline');
-      await offlineDir.create(recursive: true);
+      if (cleanHash.isEmpty) {
+        lastDownloadError = 'Titre invalide';
+        return null;
+      }
+      // Un nouveau téléchargement annule une demande d'annulation précédente.
+      _cancelledDownloads.remove(cleanHash);
 
-      final safeHash = _sanitizeHash(song.hash);
-      final safeExt = _sanitizeExt(song.filepath);
-      final safe = '$safeHash.$safeExt';
-      final file = File('${offlineDir.path}/$safe');
+      final offlineDir = await _ensureOfflineDir();
 
-      if (await file.exists()) return file.path;
+      // Utilise l'extension du filepath ; fallback sur 'mp3' si absent
+      final rawExt = (song.filepath ?? '')
+          .split('.')
+          .last
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+      final ext = (rawExt.isNotEmpty &&
+              rawExt.length <= 4 &&
+              rawExt != song.filepath)
+          ? rawExt
+          : 'mp3';
+      final safe = '$cleanHash.$ext';
+      final file = File('${offlineDir.path}${Platform.pathSeparator}$safe');
 
-      final uri = Uri.parse(getDownloadUrl(safeHash));
-      client = http.Client();
-      final streamed = await _sendDownloadRequest(client, uri);
+      if (await file.exists()) {
+        // Un fichier vide est le résidu d'un ancien téléchargement interrompu :
+        // on le supprime au lieu de le considérer comme téléchargé.
+        if (await file.length() > 0) {
+          await _saveOfflineMeta(song, file.path, ext: ext);
+          return file.path;
+        }
+        await file.delete();
+      }
 
-      if (streamed.statusCode != 200) return null;
+      // Reprise : un `.part` existant est complété via une requête `Range`.
+      partFile = File('${offlineDir.path}${Platform.pathSeparator}$safe.part');
+      int existing = 0;
+      try {
+        if (await partFile.exists()) existing = await partFile.length();
+      } catch (_) { existing = 0; }
 
-      final total  = streamed.contentLength ?? -1;
-      int received = 0;
-      sink = file.openWrite();
+      final uri = Uri.parse(getDownloadUrl(cleanHash));
+      final streamed = await _sendDownloadRequest(uri, existing);
+
+      int total;
+      bool resuming = false;
+      if (existing > 0 && streamed.statusCode == 206) {
+        resuming = true;
+        final remaining = streamed.contentLength;
+        total = _totalFromContentRange(
+          streamed.headers['content-range'],
+          remaining == null ? -1 : existing + remaining,
+        );
+      } else if (streamed.statusCode == 200) {
+        // Serveur sans support Range (ou fichier inconnu) : on repart de zéro.
+        existing = 0;
+        resuming = false;
+        total = streamed.contentLength ?? -1;
+      } else if (streamed.statusCode == 416 && existing > 0) {
+        // Le `.part` couvre déjà tout le fichier (crash entre la fin du flux
+        // et le rename) : on le finalise sans rien retélécharger.
+        final full = _totalFromContentRange(
+          streamed.headers['content-range'],
+          -1,
+        );
+        if (full > 0 && existing >= full) {
+          if (await file.exists()) await file.delete();
+          await partFile.rename(file.path);
+          await _saveOfflineMeta(song, file.path, ext: ext);
+          return file.path;
+        }
+        lastDownloadError = 'Erreur serveur (416)';
+        return null;
+      } else if (streamed.statusCode == 401 || streamed.statusCode == 403) {
+        lastDownloadError = 'Téléchargement non autorisé';
+        return null;
+      } else {
+        lastDownloadError = 'Erreur serveur (${streamed.statusCode})';
+        return null;
+      }
+
+      // Contrôle d'espace disque : on garde une marge de sécurité.
+      final available = await getAvailableStorageBytes();
+      if (available != null && total > 0) {
+        final needed = total - existing;
+        if (needed > 0 && needed + _downloadStorageMargin > available) {
+          lastDownloadError =
+              'Espace insuffisant : ${_formatMegabytes(needed)} requis';
+          return null;
+        }
+      }
+
+      int received = existing;
+      sink = resuming
+          ? partFile.openWrite(mode: FileMode.append)
+          : partFile.openWrite();
+
       await for (final chunk in streamed.stream) {
+        if (_cancelledDownloads.contains(cleanHash)) {
+          cancelled = true;
+          break;
+        }
         sink.add(chunk);
         received += chunk.length;
         onProgress?.call(received, total);
       }
+      await sink.flush();
       await sink.close();
       sink = null;
 
+      if (cancelled) {
+        // Annulation explicite : le `.part` ne sert plus à rien.
+        lastDownloadError = 'Téléchargement annulé';
+        try { await partFile.delete(); } catch (_) {}
+        return null;
+      }
+
+      // Vérification d'intégrité minimale : taille annoncée vs reçue.
+      // En cas d'échec on CONSERVE le `.part` : le prochain essai reprendra
+      // là où le flux s'est arrêté au lieu de tout retélécharger.
+      if (received == 0 || (total > 0 && received != total)) {
+        lastDownloadError = received == 0
+            ? 'Aucune donnée reçue'
+            : 'Téléchargement incomplet — relancez pour reprendre';
+        return null;
+      }
+
+      if (await file.exists()) await file.delete();
+      await partFile.rename(file.path);
+
       // Sauvegarder les métadonnées pour affichage dans Downloads screen
-      await _saveOfflineMeta(song, file.path);
+      await _saveOfflineMeta(song, file.path, ext: ext);
 
       return file.path;
     } catch (e) {
+      lastDownloadError = 'Réseau interrompu — relancez pour reprendre';
       debugPrint('downloadTrack error: $e');
       return null;
     } finally {
       try { await sink?.close(); } catch (_) {}
-      client?.close();
+      // Ne jamais supprimer un `.part` non annulé : il permet la reprise.
+      if (cancelled && partFile != null) {
+        try { if (await partFile.exists()) await partFile.delete(); } catch (_) {}
+      }
+      _cancelledDownloads.remove(cleanHash);
     }
   }
 
-  Future<void> _saveOfflineMeta(Song song, String filePath) async {
+  String _formatMegabytes(int bytes) =>
+      '${(bytes / (1024 * 1024)).toStringAsFixed(1)} Mo';
+
+  int _totalFromContentRange(String? header, int fallback) {
+    if (header != null) {
+      final slash = header.lastIndexOf('/');
+      if (slash >= 0) {
+        final parsed = int.tryParse(header.substring(slash + 1).trim());
+        if (parsed != null && parsed > 0) return parsed;
+      }
+    }
+    return fallback;
+  }
+
+  /// Espace libre (octets) sur le volume qui héberge les téléchargements.
+  ///
+  /// Sous Windows, interroge PowerShell (`Get-PSDrive`) ; retourne `null` si
+  /// l'information est indisponible (le contrôle est alors ignoré). Le
+  /// résultat est mis en cache 30 secondes pour ne pas relancer un processus
+  /// à chaque titre.
+  Future<int?> getAvailableStorageBytes() async {
+    final now = DateTime.now();
+    if (_cachedAvailableBytes != null &&
+        now.difference(_availableBytesAt) < const Duration(seconds: 30)) {
+      return int.tryParse(_cachedAvailableBytes!);
+    }
     try {
-      final dir     = await getApplicationDocumentsDirectory();
-      final safeHash = _sanitizeHash(song.hash);
-      final metaFile = File('${dir.path}/offline/$safeHash.meta.json');
+      if (!Platform.isWindows) return null;
+      final dir = await getApplicationDocumentsDirectory();
+      final drive = dir.path.isNotEmpty ? dir.path[0].toUpperCase() : 'C';
+      if (!RegExp(r'^[A-Z]$').hasMatch(drive)) return null;
+      final res = await Process.run(
+        'powershell',
+        ['-NoProfile', '-NonInteractive', '-Command',
+          "(Get-PSDrive -Name '$drive').Free"],
+      ).timeout(const Duration(seconds: 4));
+      final value = int.tryParse('${res.stdout}'.trim());
+      if (value != null && value >= 0) {
+        _cachedAvailableBytes = '$value';
+        _availableBytesAt = now;
+        return value;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Demande l'interruption d'un téléchargement en cours. Le fichier `.part`
+  /// est supprimé (un téléchargement annulé volontairement ne doit pas être
+  /// repris). Les coupures réseau, elles, conservent le `.part` pour la reprise.
+  void cancelDownload(String hash) {
+    final safe = sanitizeHash(hash);
+    if (safe.isNotEmpty) _cancelledDownloads.add(safe);
+  }
+
+  Future<void> _saveOfflineMeta(Song song, String filePath,
+      {String ext = 'mp3'}) async {
+    try {
+      final safeHash = sanitizeHash(song.hash);
+      final offlineDir = await _ensureOfflineDir();
+      final metaFile = File(
+          '${offlineDir.path}${Platform.pathSeparator}$safeHash.meta.json');
       final meta = {
-        'hash':       safeHash,
-        'title':      song.title,
-        'artist':     song.artist,
-        'album':      song.album,
-        'duration':   song.duration,
-        'image':      song.image ?? '',
-        'filepath':   filePath,
+        'hash': safeHash,
+        'title': song.title,
+        'artist': song.artist,
+        'album': song.album,
+        'duration': song.duration,
+        'image': song.image ?? safeHash,
+        'filepath': filePath,
+        'ext': ext,
         'downloaded': DateTime.now().toIso8601String(),
       };
-      await metaFile.writeAsString(json.encode(meta));
-    } catch (_) {}
+      // Écriture atomique : un arrêt brutal ne laisse pas un meta tronqué.
+      final tmp = File('${metaFile.path}.tmp');
+      await tmp.writeAsString(json.encode(meta), flush: true);
+      await tmp.rename(metaFile.path);
+    } catch (e) {
+      debugPrint('meta error: $e');
+    }
   }
 
   Future<Map<String, dynamic>?> getOfflineMeta(String hash) async {
     try {
-      final safeHash = _sanitizeHash(hash);
-      final dir      = await getApplicationDocumentsDirectory();
-      final metaFile = File('${dir.path}/offline/$safeHash.meta.json');
+      final safeHash = sanitizeHash(hash);
+      final offlineDir = await _ensureOfflineDir();
+      final metaFile = File(
+          '${offlineDir.path}${Platform.pathSeparator}$safeHash.meta.json');
       if (!metaFile.existsSync()) return null;
       return json.decode(metaFile.readAsStringSync()) as Map<String, dynamic>;
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Retourne l'extension stockée dans le meta, ou déduit depuis filepath, ou 'mp3'.
+  String _resolveExt(String filepath, [Map<String, dynamic>? meta]) {
+    final fromMeta = meta?['ext'] as String?;
+    if (fromMeta != null && fromMeta.isNotEmpty) return fromMeta;
+    final raw = filepath
+        .split('.')
+        .last
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+    return (raw.isNotEmpty && raw.length <= 4 && raw != filepath) ? raw : 'mp3';
   }
 
   Future<bool> isDownloaded(String hash, String filepath) async {
     try {
-      final safeHash = _sanitizeHash(hash);
-      final safeExt = _sanitizeExt(filepath);
-      final dir  = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/offline/$safeHash.$safeExt');
+      final safeHash = sanitizeHash(hash);
+      final offlineDir = await _ensureOfflineDir();
+      final meta = await getOfflineMeta(safeHash);
+      final ext = _resolveExt(filepath, meta);
+      final file =
+          File('${offlineDir.path}${Platform.pathSeparator}$safeHash.$ext');
       return file.existsSync();
-    } catch (_) { return false; }
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<String?> getOfflinePath(String hash, String filepath) async {
     try {
-      final safeHash = _sanitizeHash(hash);
-      final safeExt = _sanitizeExt(filepath);
-      final dir  = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/offline/$safeHash.$safeExt');
+      final safeHash = sanitizeHash(hash);
+      final offlineDir = await _ensureOfflineDir();
+      final meta = await getOfflineMeta(safeHash);
+      // Utiliser le filepath sauvegardé dans le meta (le plus fiable)
+      final savedPath = meta?['filepath'] as String?;
+      if (savedPath != null && File(savedPath).existsSync()) return savedPath;
+      // Fallback : reconstruire depuis le hash + extension
+      final ext = _resolveExt(filepath, meta);
+      final file =
+          File('${offlineDir.path}${Platform.pathSeparator}$safeHash.$ext');
       return file.existsSync() ? file.path : null;
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<List<Map<String, dynamic>>> getDownloadedTracks() async {
     try {
-      final dir      = await getApplicationDocumentsDirectory();
-      final offlineDir = Directory('${dir.path}/offline');
-      if (!offlineDir.existsSync()) return [];
-      return offlineDir
-          .listSync()
-          .whereType<File>()
-          .where((f) => !f.path.endsWith('.meta.json'))
-          .map((f) => {'path': f.path, 'hash': f.path.split(Platform.pathSeparator).last.split('.').first})
-          .toList();
-    } catch (_) { return []; }
+      final offlineDir = await _ensureOfflineDir();
+      final tracks = <Map<String, dynamic>>[];
+      await for (final entity in offlineDir.list()) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        // Ni métadonnées, ni fichiers partiels/temporaires : uniquement l'audio final.
+        if (name.endsWith('.meta.json')) continue;
+        if (name.endsWith('.part')) continue;
+        if (name.endsWith('.tmp')) continue;
+        final hash = name.split('.').first;
+        if (hash.isEmpty) continue;
+        tracks.add({'path': entity.path, 'hash': hash});
+      }
+      return tracks;
+    } catch (_) {
+      return [];
+    }
   }
 
   Future<void> deleteOfflineTrack(String hash, String filepath) async {
     try {
-      final safeHash = _sanitizeHash(hash);
-      final safeExt = _sanitizeExt(filepath);
-      final dir  = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/offline/$safeHash.$safeExt');
+      final safeHash = sanitizeHash(hash);
+      final offlineDir = await _ensureOfflineDir();
+      final meta = await getOfflineMeta(safeHash);
+      final ext = _resolveExt(filepath, meta);
+      final file =
+          File('${offlineDir.path}${Platform.pathSeparator}$safeHash.$ext');
       if (file.existsSync()) await file.delete();
-      final metaFile = File('${dir.path}/offline/$safeHash.meta.json');
+      // Supprimer aussi le fichier meta
+      final metaFile = File(
+          '${offlineDir.path}${Platform.pathSeparator}$safeHash.meta.json');
       if (metaFile.existsSync()) await metaFile.delete();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('delete offline error: $e');
+    }
   }
 
   // ── GENRES ─────────────────────────────────────────────────────────────

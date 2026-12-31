@@ -3,15 +3,15 @@ import '../../core/services/updater_service.dart';
 import '../../main.dart'; // Palette Sp
 
 class UpdaterDialog extends StatefulWidget {
-  final String updateUrl;
+  final UpdateRelease update;
 
-  const UpdaterDialog({super.key, required this.updateUrl});
+  const UpdaterDialog({super.key, required this.update});
 
-  static void showIfUpdateAvailable(BuildContext context, String url) {
+  static void showIfUpdateAvailable(BuildContext context, UpdateRelease update) {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => UpdaterDialog(updateUrl: url),
+      builder: (context) => UpdaterDialog(update: update),
     );
   }
 
@@ -31,16 +31,20 @@ class _UpdaterDialogState extends State<UpdaterDialog> {
     });
 
     try {
-      await UpdaterService.downloadAndInstall(widget.updateUrl, (progress) {
-        if (mounted) {
-          setState(() {
-            _progress = progress;
-            if (progress == 1.0) {
-              _statusMessage = 'Lancement de l\'installation...';
-            }
-          });
-        }
-      });
+      await UpdaterService.downloadAndInstall(
+        widget.update.url,
+        (progress) {
+          if (mounted) {
+            setState(() {
+              _progress = progress;
+              if (progress == 1.0) {
+                _statusMessage = 'Vérification et lancement de l\'installation...';
+              }
+            });
+          }
+        },
+        expectedSha256: widget.update.sha256,
+      );
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -59,7 +63,7 @@ class _UpdaterDialogState extends State<UpdaterDialog> {
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: Sp.bd),
       ),
-      title: const Row(
+      title: Row(
         children: [
           Icon(Icons.system_update_rounded, color: Sp.ac),
           SizedBox(width: 12),
@@ -74,8 +78,12 @@ class _UpdaterDialogState extends State<UpdaterDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text('Version ${widget.update.version}',
+                style: TextStyle(
+                    color: Sp.t2, fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
             Text(_statusMessage,
-                style: const TextStyle(color: Sp.t2, fontSize: 14)),
+                style: TextStyle(color: Sp.t2, fontSize: 14)),
             const SizedBox(height: 24),
             if (_isDownloading) ...[
               ClipRRect(
@@ -83,7 +91,7 @@ class _UpdaterDialogState extends State<UpdaterDialog> {
                 child: LinearProgressIndicator(
                   value: _progress,
                   backgroundColor: Sp.bg3,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Sp.ac),
+                  valueColor: AlwaysStoppedAnimation<Color>(Sp.ac),
                   minHeight: 8,
                 ),
               ),
@@ -91,7 +99,7 @@ class _UpdaterDialogState extends State<UpdaterDialog> {
               Align(
                 alignment: Alignment.centerRight,
                 child: Text('${(_progress * 100).toStringAsFixed(1)}%',
-                    style: const TextStyle(color: Sp.t2, fontSize: 12)),
+                    style: TextStyle(color: Sp.t2, fontSize: 12)),
               )
             ]
           ],
@@ -101,7 +109,7 @@ class _UpdaterDialogState extends State<UpdaterDialog> {
         if (!_isDownloading)
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Plus tard', style: TextStyle(color: Sp.t3)),
+            child: Text('Plus tard', style: TextStyle(color: Sp.t3)),
           ),
         if (!_isDownloading)
           ElevatedButton(

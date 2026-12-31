@@ -4,6 +4,7 @@ import '../../main.dart';
 import '../../core/services/api_service.dart';
 import '../../core/models/song.dart';
 import '../../core/models/album.dart';
+import '../../core/providers/downloads_provider.dart';
 import '../../core/providers/player_provider.dart';
 import '../components/song_table.dart';
 import '../components/toast_service.dart';
@@ -36,7 +37,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     if (_selected != null) {
       return _PlaylistDetailView(
@@ -66,10 +67,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Playlists',
+                    Text('Playlists',
                         style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
                     Text('${_playlists.length} playlist${_playlists.length != 1 ? 's' : ''}',
-                        style: const TextStyle(color: Sp.t2, fontSize: 12)),
+                        style: TextStyle(color: Sp.t2, fontSize: 12)),
                   ],
                 ),
               ),
@@ -82,7 +83,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         ),
         Expanded(
           child: _playlists.isEmpty
-              ? const _EmptyCenter(icon: Icons.queue_music_rounded, message: 'Aucune playlist',
+              ? _EmptyCenter(icon: Icons.queue_music_rounded, message: 'Aucune playlist',
                   subtitle: 'Créez votre première playlist')
               : SingleChildScrollView(
                   padding: Sp.pagePaddingNoTop,
@@ -110,7 +111,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         builder: (ctx, setSt) => AlertDialog(
           backgroundColor: Sp.bg2,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: const Text('Nouvelle playlist', style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w700, fontFamily: 'Segoe UI')),
+          title: Text('Nouvelle playlist', style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w700, fontFamily: 'Segoe UI')),
           content: SizedBox(
             width: 350,
             child: Column(
@@ -127,14 +128,14 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                       onChanged: (v) => setSt(() => isPublic = v ?? false),
                       activeColor: Sp.ac,
                     ),
-                    const Text('Rendre publique', style: TextStyle(color: Sp.t2, fontSize: 13)),
+                    Text('Rendre publique', style: TextStyle(color: Sp.t2, fontSize: 13)),
                   ],
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annuler', style: TextStyle(color: Sp.t2))),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text('Annuler', style: TextStyle(color: Sp.t2))),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Sp.ac),
               onPressed: () => Navigator.of(ctx).pop(true),
@@ -192,7 +193,7 @@ class _PlaylistCardState extends State<_PlaylistCard> {
                   Container(
                     width: 129, height: 129,
                     decoration: BoxDecoration(color: Sp.bg4, borderRadius: BorderRadius.circular(8)),
-                    child: const Icon(Icons.queue_music_rounded, color: Sp.t3, size: 48),
+                    child: Icon(Icons.queue_music_rounded, color: Sp.t3, size: 48),
                   ),
                   Positioned(
                     bottom: 7, right: 7,
@@ -201,7 +202,7 @@ class _PlaylistCardState extends State<_PlaylistCard> {
                       duration: const Duration(milliseconds: 200),
                       child: Container(
                         width: 34, height: 34,
-                        decoration: const BoxDecoration(color: Sp.ac, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: Sp.ac, shape: BoxShape.circle),
                         child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
                       ),
                     ),
@@ -210,10 +211,10 @@ class _PlaylistCardState extends State<_PlaylistCard> {
               ),
               const SizedBox(height: 11),
               Text(widget.playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
+                  style: TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
               const SizedBox(height: 3),
               Text('${widget.playlist.trackCount} titre${widget.playlist.trackCount != 1 ? 's' : ''}',
-                  style: const TextStyle(color: Sp.t2, fontSize: 11.5)),
+                  style: TextStyle(color: Sp.t2, fontSize: 11.5)),
             ],
           ),
         ),
@@ -265,20 +266,20 @@ class _PlaylistDetailViewState extends State<_PlaylistDetailView> {
               Container(
                 width: 180, height: 180,
                 decoration: BoxDecoration(color: Sp.bg4, borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.queue_music_rounded, color: Sp.t3, size: 64),
+                child: Icon(Icons.queue_music_rounded, color: Sp.t3, size: 64),
               ),
               const SizedBox(width: 24),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Playlist', style: TextStyle(color: Sp.t2, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.1)),
+                    Text('Playlist', style: TextStyle(color: Sp.t2, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.1)),
                     const SizedBox(height: 5),
                     Text(widget.playlist.name,
-                        style: const TextStyle(fontFamily: 'Segoe UI', fontSize: 34, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.7)),
+                        style: TextStyle(fontFamily: 'Segoe UI', fontSize: 34, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.7)),
                     const SizedBox(height: 7),
                     Text('${_tracks.length} titre${_tracks.length != 1 ? 's' : ''}',
-                        style: const TextStyle(color: Sp.t2, fontSize: 12.5)),
+                        style: TextStyle(color: Sp.t2, fontSize: 12.5)),
                     const SizedBox(height: 16),
                     Row(
                       children: [
@@ -289,6 +290,20 @@ class _PlaylistDetailViewState extends State<_PlaylistDetailView> {
                           ),
                           const SizedBox(width: 10),
                         ],
+                        Consumer<DownloadsProvider>(
+                          builder: (context, downloads, _) {
+                            final offline =
+                                downloads.isPlaylistOffline(widget.playlist.id);
+                            return _OutlineBtn(
+                              icon: offline
+                                  ? Icons.offline_pin_rounded
+                                  : Icons.download_rounded,
+                              label: offline ? 'Hors-ligne' : 'Télécharger',
+                              onTap: () => _toggleOffline(context, downloads),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 10),
                         _OutlineBtn(icon: Icons.edit_rounded, label: 'Modifier',
                             onTap: () => _editPlaylist(context)),
                         const SizedBox(width: 10),
@@ -304,9 +319,9 @@ class _PlaylistDetailViewState extends State<_PlaylistDetailView> {
           ),
           const SizedBox(height: 28),
           if (_loading)
-            const Center(child: CircularProgressIndicator(color: Sp.ac))
+            Center(child: CircularProgressIndicator(color: Sp.ac))
           else if (_tracks.isEmpty)
-            const Center(child: Padding(
+            Center(child: Padding(
               padding: EdgeInsets.all(48),
               child: Text('Playlist vide', style: TextStyle(color: Sp.t3, fontSize: 13.5)),
             ))
@@ -315,6 +330,38 @@ class _PlaylistDetailViewState extends State<_PlaylistDetailView> {
         ],
       ),
     );
+  }
+
+  Future<void> _toggleOffline(
+      BuildContext context, DownloadsProvider downloads) async {
+    if (_tracks.isEmpty) {
+      ToastService.show(context, 'Aucun titre à télécharger');
+      return;
+    }
+    if (downloads.isPlaylistOffline(widget.playlist.id)) {
+      await downloads.unsyncPlaylist(widget.playlist.id);
+      if (context.mounted) {
+        ToastService.show(context, 'Playlist retirée du hors-ligne');
+      }
+      return;
+    }
+    if (!widget.api.canDownload) {
+      ToastService.show(
+          context, 'Téléchargement non autorisé pour ce compte');
+      return;
+    }
+    ToastService.show(
+        context, 'Téléchargement de ${_tracks.length} titre(s)…');
+    final res = await downloads.downloadPlaylist(widget.playlist, _tracks);
+    if (!context.mounted) return;
+    if (res.ok == 0 && res.failed == 0) {
+      ToastService.show(context, 'Playlist disponible hors ligne');
+    } else if (res.failed == 0) {
+      ToastService.show(context, '${res.ok} titre(s) téléchargé(s)');
+    } else {
+      ToastService.show(context,
+          '${res.ok} téléchargé(s), ${res.failed} échec(s)');
+    }
   }
 
   Future<void> _editPlaylist(BuildContext context) async {
@@ -327,7 +374,7 @@ class _PlaylistDetailViewState extends State<_PlaylistDetailView> {
         builder: (ctx, setSt) => AlertDialog(
           backgroundColor: Sp.bg2,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: const Text('Modifier la playlist', style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w700, fontFamily: 'Segoe UI')),
+          title: Text('Modifier la playlist', style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w700, fontFamily: 'Segoe UI')),
           content: SizedBox(
             width: 350,
             child: Column(
@@ -344,14 +391,14 @@ class _PlaylistDetailViewState extends State<_PlaylistDetailView> {
                       onChanged: (v) => setSt(() => isPublic = v ?? false),
                       activeColor: Sp.ac,
                     ),
-                    const Text('Playlist publique', style: TextStyle(color: Sp.t2, fontSize: 13)),
+                    Text('Playlist publique', style: TextStyle(color: Sp.t2, fontSize: 13)),
                   ],
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Annuler', style: TextStyle(color: Sp.t2))),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text('Annuler', style: TextStyle(color: Sp.t2))),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Sp.ac),
               onPressed: () => Navigator.of(ctx).pop(true),
@@ -380,10 +427,10 @@ class _PlaylistDetailViewState extends State<_PlaylistDetailView> {
       builder: (ctx) => AlertDialog(
         backgroundColor: Sp.bg2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: const Text('Supprimer la playlist ?', style: TextStyle(color: Sp.t1)),
-        content: const Text('Cette action est irréversible.', style: TextStyle(color: Sp.t2)),
+        title: Text('Supprimer la playlist ?', style: TextStyle(color: Sp.t1)),
+        content: Text('Cette action est irréversible.', style: TextStyle(color: Sp.t2)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Annuler', style: TextStyle(color: Sp.t2))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text('Annuler', style: TextStyle(color: Sp.t2))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -437,14 +484,14 @@ class _PublicPlaylistsViewState extends State<_PublicPlaylistsView> {
             children: [
               _BackBtn(onTap: widget.onBack),
               const SizedBox(width: 12),
-              const Text('Playlists de la communauté',
+              Text('Playlists de la communauté',
                   style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
             ],
           ),
         ),
-        if (_loading) const Center(child: CircularProgressIndicator(color: Sp.ac))
+        if (_loading) Center(child: CircularProgressIndicator(color: Sp.ac))
         else if (_pls.isEmpty)
-          const _EmptyCenter(icon: Icons.public_off_rounded, message: 'Aucune playlist publique', subtitle: '')
+          _EmptyCenter(icon: Icons.public_off_rounded, message: 'Aucune playlist publique', subtitle: '')
         else
           Expanded(
             child: SingleChildScrollView(
@@ -476,10 +523,10 @@ class _EmptyCenter extends StatelessWidget {
       children: [
         Icon(icon, color: Sp.bg4, size: 72),
         const SizedBox(height: 14),
-        Text(message, style: const TextStyle(color: Sp.t2, fontSize: 16, fontWeight: FontWeight.w500)),
+        Text(message, style: TextStyle(color: Sp.t2, fontSize: 16, fontWeight: FontWeight.w500)),
         if (subtitle.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(subtitle, style: const TextStyle(color: Sp.t3, fontSize: 12.5)),
+          Text(subtitle, style: TextStyle(color: Sp.t3, fontSize: 12.5)),
         ],
       ],
     ),
@@ -507,10 +554,10 @@ class _BackBtnState extends State<_BackBtn> {
           duration: const Duration(milliseconds: 120),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: _hover ? Colors.white.withValues(alpha: 0.04) : Colors.transparent,
+            color: _hover ? Sp.t1.withValues(alpha: 0.04) : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.arrow_back_rounded, color: Sp.t2, size: 14),
@@ -578,9 +625,9 @@ class _OutlineBtnState extends State<_OutlineBtn> {
   bool _hover = false;
   @override
   Widget build(BuildContext context) {
-    final color = widget.danger ? const Color(0xFFF87171) : Sp.t1;
-    final borderColor = widget.danger ? const Color(0xFFE8375A).withValues(alpha: 0.35) : Sp.bd2;
-    final hoverBg = widget.danger ? const Color(0xFFE8375A).withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.04);
+    final color = widget.danger ? Color(0xFFF87171) : Sp.t1;
+    final borderColor = widget.danger ? Color(0xFFE8375A).withValues(alpha: 0.35) : Sp.bd2;
+    final hoverBg = widget.danger ? const Color(0xFFE8375A).withValues(alpha: 0.10) : Sp.t1.withValues(alpha: 0.04);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -619,14 +666,14 @@ class _Field extends StatelessWidget {
     return TextField(
       controller: ctrl,
       maxLines: maxLines,
-      style: const TextStyle(color: Sp.t1, fontSize: 13.5),
+      style: TextStyle(color: Sp.t1, fontSize: 13.5),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Sp.t3),
+        hintStyle: TextStyle(color: Sp.t3),
         filled: true,
         fillColor: Sp.bg3,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Sp.ac)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Sp.ac)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       ),
     );

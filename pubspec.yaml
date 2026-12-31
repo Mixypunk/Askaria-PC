@@ -15,6 +15,7 @@ dependencies:
 
   # HTTP & API
   http: ^1.2.0
+  crypto: ^3.0.6
 
   # State management
   provider: ^6.1.1

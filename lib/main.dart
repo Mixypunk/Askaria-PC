@@ -3,31 +3,54 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 import 'core/providers/player_provider.dart';
 import 'core/providers/connect_controller_provider.dart';
+import 'core/providers/downloads_provider.dart';
 import 'core/services/api_service.dart';
+import 'core/services/network_quality_service.dart';
+import 'core/services/server_status.dart';
 import 'core/services/theme_notifier.dart';
+import 'core/widgets/theme_rebuilder.dart';
+import 'desktop/account_recovery_screen.dart';
 import 'desktop/app_desktop.dart';
 import 'desktop/login_desktop.dart';
 import 'core/service_locator.dart';
 // ── Palette partagée (Match Web: --bg0, --bg1, --ac) ────────────────────
+// Dynamique : suit ThemeNotifier (mode sombre / clair / système).
 class Sp {
-  static const bg0 = Color(0xFF080808);
-  static const bg1 = Color(0xFF111111);
-  static const bg2 = Color(0xFF191919);
-  static const bg3 = Color(0xFF222222);
-  static const bg4 = Color(0xFF2C2C2C);
-  static const bg5 = Color(0xFF383838);
+  Sp._();
+  static bool get _dark => ThemeNotifier.instance.isDark;
 
-  static const ac  = Color(0xFFE8375A); // Rouge/Rose Web
-  static const ac2 = Color(0xFFC92D4A); // Rouge survol (hover)
-  static final ac4 = const Color(0xFFE8375A).withValues(alpha: 0.07);
+  static Color get bg0 =>
+      _dark ? const Color(0xFF080808) : const Color(0xFFF5F5F5);
+  static Color get bg1 =>
+      _dark ? const Color(0xFF111111) : const Color(0xFFFFFFFF);
+  static Color get bg2 =>
+      _dark ? const Color(0xFF191919) : const Color(0xFFF0F0F2);
+  static Color get bg3 =>
+      _dark ? const Color(0xFF222222) : const Color(0xFFE7E7EA);
+  static Color get bg4 =>
+      _dark ? const Color(0xFF2C2C2C) : const Color(0xFFDEDEE2);
+  static Color get bg5 =>
+      _dark ? const Color(0xFF383838) : const Color(0xFFD0D0D6);
 
-  static const t1  = Color(0xFFF0F0F0); // Text principal
-  static const t2  = Color(0xFF909090); // Text secondaire
-  static const t3  = Color(0xFF525252);
-  static const t4  = Color(0xFF303030);
+  static Color get ac => const Color(0xFFE8375A); // Rouge/Rose Web
+  static Color get ac2 => const Color(0xFFC92D4A); // Rouge survol (hover)
+  static Color get ac4 => ac.withValues(alpha: 0.07);
 
-  static final bd  = Colors.white.withValues(alpha: 0.07);
-  static final bd2 = Colors.white.withValues(alpha: 0.13);
+  static Color get t1 =>
+      _dark ? const Color(0xFFF0F0F0) : const Color(0xFF1A1A1A);
+  static Color get t2 =>
+      _dark ? const Color(0xFF909090) : const Color(0xFF555555);
+  static Color get t3 =>
+      _dark ? const Color(0xFF525252) : const Color(0xFF888888);
+  static Color get t4 =>
+      _dark ? const Color(0xFF303030) : const Color(0xFFB0B0B0);
+
+  static Color get bd => _dark
+      ? Colors.white.withValues(alpha: 0.07)
+      : Colors.black.withValues(alpha: 0.08);
+  static Color get bd2 => _dark
+      ? Colors.white.withValues(alpha: 0.13)
+      : Colors.black.withValues(alpha: 0.14);
 
   // Layout constants
   static const pagePadding = EdgeInsets.fromLTRB(28, 26, 28, 110);
@@ -118,8 +141,12 @@ class _SplashWrapperState extends State<_SplashWrapper> {
   Future<void> _init() async {
     try {
       await ThemeNotifier.instance.load();
+      try {
+        await NetworkQualityService.instance.load();
+      } catch (_) {}
       final api = sl<SwingApiService>();
       await api.loadSettings();
+      ServerStatus.instance.startAutoCheck();
       _logged = await api.checkAuth();
     } catch (e) {
       debugPrint('Auth error: $e');
@@ -135,6 +162,9 @@ class _SplashWrapperState extends State<_SplashWrapper> {
         ChangeNotifierProvider.value(value: sl<PlayerProvider>()),
         ChangeNotifierProvider(create: (_) => ConnectControllerProvider()),
         ChangeNotifierProvider.value(value: ThemeNotifier.instance),
+        ChangeNotifierProvider.value(value: NetworkQualityService.instance),
+        ChangeNotifierProvider.value(value: ServerStatus.instance),
+        ChangeNotifierProvider(create: (_) => DownloadsProvider()),
       ],
       child: _App(logged: _logged, navigatorKey: _navKey),
     );
@@ -144,7 +174,7 @@ class _SplashScreen extends StatelessWidget {
   const _SplashScreen();
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         backgroundColor: Sp.bg0,
@@ -152,7 +182,7 @@ class _SplashScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.music_note_rounded, size: 90, color: Sp.ac),
-            SizedBox(height: 40),
+            const SizedBox(height: 40),
             SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Sp.ac, strokeWidth: 2)),
           ],
         )),
@@ -160,6 +190,32 @@ class _SplashScreen extends StatelessWidget {
     );
   }
 }
+
+ThemeData _buildTheme(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final bg0 = dark ? const Color(0xFF080808) : const Color(0xFFF5F5F5);
+  final bg1 = dark ? const Color(0xFF111111) : const Color(0xFFFFFFFF);
+  final t1 = dark ? const Color(0xFFF0F0F0) : const Color(0xFF1A1A1A);
+  final t2 = dark ? const Color(0xFF909090) : const Color(0xFF555555);
+  const ac = Color(0xFFE8375A);
+  const ac2 = Color(0xFFC92D4A);
+  return ThemeData(
+    useMaterial3: false,
+    fontFamily: 'Segoe UI', // Rapproche visuellement DM Sans sur Windows natif
+    brightness: brightness,
+    scaffoldBackgroundColor: bg0,
+    colorScheme: dark
+        ? ColorScheme.dark(primary: ac, secondary: ac2, surface: bg1)
+        : ColorScheme.light(primary: ac, secondary: ac2, surface: bg1),
+    textTheme: TextTheme(
+      bodyLarge: TextStyle(color: t1),
+      bodyMedium: TextStyle(color: t2),
+    ),
+    splashColor: ac.withValues(alpha: 0.10),
+    highlightColor: ac.withValues(alpha: 0.05),
+  );
+}
+
 class _App extends StatelessWidget {
   final bool logged;
   final GlobalKey<NavigatorState>? navigatorKey;
@@ -171,23 +227,16 @@ class _App extends StatelessWidget {
       navigatorKey: navigatorKey,
       title: 'Askaria',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: false,
-        fontFamily: 'Segoe UI', // Rapproche visuellement DM Sans sur Windows natif
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: Sp.bg0,
-        colorScheme: const ColorScheme.dark(
-          primary: Sp.ac, secondary: Sp.ac2,
-          surface: Sp.bg1,
-        ),
-        textTheme: const TextTheme(
-          bodyLarge: TextStyle(color: Sp.t1),
-          bodyMedium: TextStyle(color: Sp.t2),
-        ),
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
+      themeMode: theme.mode,
+      builder: (context, child) => ThemeRebuilder(
+        child: child ?? const SizedBox.shrink(),
       ),
       initialRoute: logged ? '/app' : '/login',
       routes: {
         '/login': (_) => const LoginDesktop(),
+        '/recover': (_) => const AccountRecoveryScreen(),
         '/app':   (_) => const AppDesktop(),
       },
     ),

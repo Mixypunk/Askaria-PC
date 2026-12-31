@@ -77,7 +77,7 @@ class _ToastWidgetState extends State<_ToastWidget>
               ),
               child: Text(
                 widget.message,
-                style: const TextStyle(color: Sp.t1, fontSize: 12.5, fontWeight: FontWeight.w500),
+                style: TextStyle(color: Sp.t1, fontSize: 12.5, fontWeight: FontWeight.w500),
               ),
             ),
           ),

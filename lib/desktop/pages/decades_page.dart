@@ -31,19 +31,19 @@ class _DecadesPageState extends State<DecadesPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(28, 26, 28, 22),
           child: Text('Décennies',
               style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
         ),
         Expanded(
           child: _decades.isEmpty
-              ? const Center(child: Text('Aucune décennie disponible', style: TextStyle(color: Sp.t3)))
+              ? Center(child: Text('Aucune décennie disponible', style: TextStyle(color: Sp.t3)))
               : SingleChildScrollView(
                   padding: Sp.pagePaddingNoTop,
                   child: Wrap(
@@ -111,7 +111,7 @@ class _DecadeCardState extends State<_DecadeCard> {
                     Center(
                       child: Text(
                         label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Sp.ac,
                           fontSize: 22, fontWeight: FontWeight.w900,
                           fontFamily: 'Segoe UI',
@@ -124,7 +124,7 @@ class _DecadeCardState extends State<_DecadeCard> {
                       child: Center(
                         child: Container(
                           width: 36, height: 36,
-                          decoration: const BoxDecoration(color: Sp.ac, shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: Sp.ac, shape: BoxShape.circle),
                           child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 24),
                         ),
                       ),
@@ -134,7 +134,7 @@ class _DecadeCardState extends State<_DecadeCard> {
               ),
               const SizedBox(height: 11),
               Text('$count titres', textAlign: TextAlign.center,
-                  style: const TextStyle(color: Sp.t2, fontSize: 11.5)),
+                  style: TextStyle(color: Sp.t2, fontSize: 11.5)),
             ],
           ),
         ),

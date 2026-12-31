@@ -27,8 +27,8 @@ class _SongsPageState extends State<SongsPage> {
 
   Future<void> _load() async {
     try {
-      // Charge jusqu'à 5000 titres comme la version web
-      final songs = await _api.getSongs(limit: 5000);
+      // Pagination complète : une grosse bibliothèque n'est plus tronquée.
+      final songs = await _api.getAllSongs();
       if (mounted) setState(() { _songs = songs; _loading = false; });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
@@ -37,7 +37,7 @@ class _SongsPageState extends State<SongsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,12 +51,12 @@ class _SongsPageState extends State<SongsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Tous les titres',
+                    Text('Tous les titres',
                         style: TextStyle(
                             fontFamily: 'Segoe UI', fontSize: 24,
                             fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
                     Text('${_songs.length} titres',
-                        style: const TextStyle(color: Sp.t2, fontSize: 12)),
+                        style: TextStyle(color: Sp.t2, fontSize: 12)),
                   ],
                 ),
               ),

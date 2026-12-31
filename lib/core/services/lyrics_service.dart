@@ -22,7 +22,11 @@ class LyricsService {
 
   Future<LyricsResult?> fetchLyrics(Song song) async {
     final result = await _api.getLyrics(song.hash);
+    return parseLyrics(result);
+  }
 
+  /// Transforme la réponse brute `POST /lyrics` en [LyricsResult].
+  static LyricsResult? parseLyrics(Map<String, dynamic>? result) {
     if (result == null) return null;
 
     final isSynced = result['synced'] == true;

@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../main.dart';
 import '../../core/models/song.dart';
 import '../../core/services/api_service.dart';
+import '../../core/providers/downloads_provider.dart';
 import '../../core/providers/player_provider.dart';
 import 'toast_service.dart';
 import 'add_to_playlist_dialog.dart';
@@ -37,21 +38,21 @@ class SongTable extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Row(
                   children: [
-                    const SizedBox(
+                    SizedBox(
                         width: 36,
                         child: Text('#',
                             style: _headerStyle,
                             textAlign: TextAlign.center)),
                     const SizedBox(width: 10),
-                    const Expanded(child: Text('Titre', style: _headerStyle)),
+                    Expanded(child: Text('Titre', style: _headerStyle)),
                     if (showAlbumColumn) ...[
                       const SizedBox(width: 10),
-                      const SizedBox(
+                      SizedBox(
                           width: 160,
                           child: Text('Album', style: _headerStyle)),
                     ],
                     const SizedBox(width: 10),
-                    const SizedBox(
+                    SizedBox(
                         width: 60,
                         child: Text('Durée',
                             style: _headerStyle,
@@ -96,21 +97,21 @@ class SongTable extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               children: [
-                const SizedBox(
+                SizedBox(
                     width: 36,
                     child: Text('#',
                         style: _headerStyle,
                         textAlign: TextAlign.center)),
                 const SizedBox(width: 10),
-                const Expanded(child: Text('Titre', style: _headerStyle)),
+                Expanded(child: Text('Titre', style: _headerStyle)),
                 if (showAlbumColumn) ...[
                   const SizedBox(width: 10),
-                  const SizedBox(
+                  SizedBox(
                       width: 160,
                       child: Text('Album', style: _headerStyle)),
                 ],
                 const SizedBox(width: 10),
-                const SizedBox(
+                SizedBox(
                     width: 60,
                     child: Text('Durée',
                         style: _headerStyle,
@@ -132,7 +133,7 @@ class SongTable extends StatelessWidget {
     );
   }
 
-  static const _headerStyle = TextStyle(
+  static final _headerStyle = TextStyle(
     color: Sp.t4,
     fontSize: 10,
     fontWeight: FontWeight.w600,
@@ -176,6 +177,12 @@ class _SongRowState extends State<SongRow> {
     final isFav = context.select<PlayerProvider, bool>(
       (p) => p.isFavourite(widget.song.hash),
     );
+    final isDownloaded = context.select<DownloadsProvider, bool>(
+      (d) => d.isDownloaded(widget.song.hash),
+    );
+    final isDownloading = context.select<DownloadsProvider, bool>(
+      (d) => d.isDownloading(widget.song.hash),
+    );
     final api = SwingApiService();
 
     return RepaintBoundary(
@@ -198,7 +205,7 @@ class _SongRowState extends State<SongRow> {
                 color: isPlaying
                     ? Sp.ac4
                     : (_hover
-                        ? Colors.white.withValues(alpha: 0.04)
+                        ? Sp.t1.withValues(alpha: 0.04)
                         : Colors.transparent),
                 borderRadius: BorderRadius.circular(7),
               ),
@@ -210,12 +217,12 @@ class _SongRowState extends State<SongRow> {
                     height: 36,
                     child: Center(
                       child: isPlaying
-                          ? const _EqBars()
+                          ? _EqBars()
                           : (_hover
-                              ? const Icon(Icons.play_arrow_rounded,
+                              ? Icon(Icons.play_arrow_rounded,
                                   color: Sp.t1, size: 16)
                               : Text('${widget.index + 1}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: Sp.t3, fontSize: 12.5))),
                     ),
                   ),
@@ -239,7 +246,7 @@ class _SongRowState extends State<SongRow> {
                               width: 36,
                               height: 36,
                               color: Sp.bg4,
-                              child: const Icon(Icons.music_note_rounded,
+                              child: Icon(Icons.music_note_rounded,
                                   color: Sp.t3, size: 18),
                             ),
                           ),
@@ -263,7 +270,7 @@ class _SongRowState extends State<SongRow> {
                                 widget.song.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     color: Sp.t2, fontSize: 11.5),
                               ),
                             ],
@@ -282,7 +289,7 @@ class _SongRowState extends State<SongRow> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style:
-                            const TextStyle(color: Sp.t2, fontSize: 12),
+                            TextStyle(color: Sp.t2, fontSize: 12),
                       ),
                     ),
                   ],
@@ -294,10 +301,24 @@ class _SongRowState extends State<SongRow> {
                       widget.song.formattedDuration,
                       textAlign: TextAlign.right,
                       style:
-                          const TextStyle(color: Sp.t2, fontSize: 12),
+                          TextStyle(color: Sp.t2, fontSize: 12),
                     ),
                   ),
                   const SizedBox(width: 10),
+                  // Indicateur hors-ligne
+                  SizedBox(
+                    width: 22,
+                    child: isDownloading
+                        ? SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 1.5, color: Sp.ac))
+                        : (isDownloaded
+                            ? Icon(Icons.download_done_rounded,
+                                color: Sp.ac, size: 14)
+                            : null),
+                  ),
                   // Favori
                   SizedBox(
                     width: 36,
@@ -331,7 +352,10 @@ class _SongRowState extends State<SongRow> {
 
   void _showContextMenu(BuildContext context, Offset globalPosition) {
     final player = context.read<PlayerProvider>();
+    final downloads = context.read<DownloadsProvider>();
     final api = SwingApiService();
+    final downloading = downloads.isDownloading(widget.song.hash);
+    final downloaded = downloads.isDownloaded(widget.song.hash);
     showMenu<String>(
       context: context,
       position: RelativeRect.fromRect(
@@ -349,6 +373,17 @@ class _SongRowState extends State<SongRow> {
             'playlist', Icons.playlist_add_rounded, 'Ajouter à une playlist'),
         const PopupMenuDivider(height: 1),
         _menuItem('fav', Icons.favorite_rounded, 'Ajouter aux favoris'),
+        const PopupMenuDivider(height: 1),
+        if (downloading)
+          _menuItem('cancel_download', Icons.stop_circle_outlined,
+              'Annuler le téléchargement')
+        else if (downloaded)
+          _menuItem('delete_download', Icons.delete_outline_rounded,
+              'Supprimer du hors-ligne',
+              danger: true)
+        else
+          _menuItem('download', Icons.download_rounded,
+              'Télécharger hors-ligne'),
       ],
     ).then((value) async {
       if (!context.mounted) return;
@@ -373,6 +408,31 @@ class _SongRowState extends State<SongRow> {
                 player.isFavourite(widget.song.hash)
                     ? 'Ajouté aux favoris'
                     : 'Retiré des favoris');
+          }
+          break;
+        case 'download':
+          if (!api.canDownload) {
+            ToastService.show(
+                context, 'Téléchargement non autorisé pour ce compte');
+            break;
+          }
+          ToastService.show(
+              context, 'Téléchargement de ${widget.song.title}…');
+          final ok = await downloads.downloadSong(widget.song);
+          if (!context.mounted) break;
+          ToastService.show(
+              context,
+              ok
+                  ? '${widget.song.title} téléchargé !'
+                  : (downloads.lastError ?? 'Échec du téléchargement'));
+          break;
+        case 'cancel_download':
+          downloads.cancelDownload(widget.song.hash);
+          break;
+        case 'delete_download':
+          await downloads.deleteSong(widget.song.hash, widget.song.filepath);
+          if (context.mounted) {
+            ToastService.show(context, 'Titre retiré du hors-ligne');
           }
           break;
       }

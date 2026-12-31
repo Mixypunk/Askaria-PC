@@ -62,12 +62,12 @@ class _AddToPlaylistDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Ajouter à une playlist',
+            Text('Ajouter à une playlist',
                 style: TextStyle(
                     color: Sp.t1, fontSize: 17, fontWeight: FontWeight.w700, fontFamily: 'Segoe UI')),
             const SizedBox(height: 16),
             if (playlists.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
                 child: Center(child: Text('Aucune playlist', style: TextStyle(color: Sp.t3))),
               )
@@ -103,7 +103,7 @@ class _AddToPlaylistDialog extends StatelessWidget {
             const SizedBox(height: 4),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Annuler', style: TextStyle(color: Sp.t2)),
+              child: Text('Annuler', style: TextStyle(color: Sp.t2)),
             ),
           ],
         ),
@@ -134,7 +134,7 @@ class _PlaylistPickItemState extends State<_PlaylistPickItem> {
           duration: const Duration(milliseconds: 100),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: _hover ? Colors.white.withValues(alpha: 0.08) : Colors.transparent,
+            color: _hover ? Sp.t1.withValues(alpha: 0.08) : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(
@@ -142,7 +142,7 @@ class _PlaylistPickItemState extends State<_PlaylistPickItem> {
               Container(
                 width: 36, height: 36,
                 decoration: BoxDecoration(color: Sp.bg4, borderRadius: BorderRadius.circular(5)),
-                child: const Icon(Icons.queue_music_rounded, color: Sp.t3, size: 16),
+                child: Icon(Icons.queue_music_rounded, color: Sp.t3, size: 16),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -150,9 +150,9 @@ class _PlaylistPickItemState extends State<_PlaylistPickItem> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(widget.playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
+                        style: TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
                     Text('${widget.playlist.trackCount} titre${widget.playlist.trackCount > 1 ? 's' : ''}',
-                        style: const TextStyle(color: Sp.t2, fontSize: 11)),
+                        style: TextStyle(color: Sp.t2, fontSize: 11)),
                   ],
                 ),
               ),
@@ -191,7 +191,7 @@ class _NewPlaylistButtonState extends State<_NewPlaylistButton> {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Sp.bd),
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.add_rounded, color: Sp.t2, size: 16),
               SizedBox(width: 8),
@@ -211,14 +211,14 @@ class _NewPlaylistButtonState extends State<_NewPlaylistButton> {
       builder: (dCtx) => AlertDialog(
         backgroundColor: Sp.bg2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: const Text('Nouvelle playlist', style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w700)),
+        title: Text('Nouvelle playlist', style: TextStyle(color: Sp.t1, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: nameCtrl,
           autofocus: true,
-          style: const TextStyle(color: Sp.t1),
+          style: TextStyle(color: Sp.t1),
           decoration: InputDecoration(
             hintText: 'Nom de la playlist',
-            hintStyle: const TextStyle(color: Sp.t3),
+            hintStyle: TextStyle(color: Sp.t3),
             filled: true,
             fillColor: Sp.bg3,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
@@ -226,7 +226,7 @@ class _NewPlaylistButtonState extends State<_NewPlaylistButton> {
           onSubmitted: (v) => Navigator.of(dCtx).pop(v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dCtx).pop(), child: const Text('Annuler', style: TextStyle(color: Sp.t2))),
+          TextButton(onPressed: () => Navigator.of(dCtx).pop(), child: Text('Annuler', style: TextStyle(color: Sp.t2))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Sp.ac),
             onPressed: () => Navigator.of(dCtx).pop(nameCtrl.text.trim()),

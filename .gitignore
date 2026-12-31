@@ -12,6 +12,12 @@
 .swiftpm/
 migrate_working_dir/
 
+# Local analysis / build logs (not part of the app)
+analyze.txt
+analyze_*.txt
+analyze_output.txt
+build_log.txt
+
 # IntelliJ related
 *.iml
 *.ipr
@@ -32,6 +38,7 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+windows/flutter/ephemeral/
 
 # Symbolication related
 app.*.symbols

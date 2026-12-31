@@ -47,19 +47,19 @@ class _RecentlyPlayedPageState extends State<RecentlyPlayedPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(28, 26, 28, 22),
           child: Text('Récemment joués',
               style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
         ),
         Expanded(
           child: _recent.isEmpty
-              ? const Center(child: Text('Aucun historique', style: TextStyle(color: Sp.t3)))
+              ? Center(child: Text('Aucun historique', style: TextStyle(color: Sp.t3)))
               : Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 28),
                   child: SongTable(songs: _recent, useListView: true),

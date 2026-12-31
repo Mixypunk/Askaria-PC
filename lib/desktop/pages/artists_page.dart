@@ -25,7 +25,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
 
   Future<void> _load() async {
     try {
-      final data = await _api.getArtists(limit: 500);
+      final data = await _api.getAllArtists();
       if (mounted) setState(() { _artists = data; _loading = false; });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
@@ -34,7 +34,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     return CustomScrollView(
       slivers: [
@@ -44,9 +44,9 @@ class _ArtistsPageState extends State<ArtistsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Artistes',
+                Text('Artistes',
                     style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
-                Text('${_artists.length} artistes', style: const TextStyle(color: Sp.t2, fontSize: 12)),
+                Text('${_artists.length} artistes', style: TextStyle(color: Sp.t2, fontSize: 12)),
               ],
             ),
           ),
@@ -125,7 +125,7 @@ class _ArtistCardState extends State<_ArtistCard> {
                 children: [
                   Container(
                     width: 129, height: 129,
-                    decoration: const BoxDecoration(color: Sp.bg4, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Sp.bg4, shape: BoxShape.circle),
                     clipBehavior: Clip.antiAlias,
                     child: AnimatedScale(
                       scale: _hover ? 1.06 : 1.0,
@@ -137,7 +137,7 @@ class _ArtistCardState extends State<_ArtistCard> {
                         memCacheWidth: 258,
                         memCacheHeight: 258,
                         fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => const Icon(Icons.person_rounded, color: Sp.t3, size: 48),
+                        errorWidget: (_, __, ___) => Icon(Icons.person_rounded, color: Sp.t3, size: 48),
                       ),
                     ),
                   ),
@@ -148,7 +148,7 @@ class _ArtistCardState extends State<_ArtistCard> {
                       duration: const Duration(milliseconds: 200),
                       child: Container(
                         width: 34, height: 34,
-                        decoration: const BoxDecoration(color: Sp.ac, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: Sp.ac, shape: BoxShape.circle),
                         child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
                       ),
                     ),
@@ -158,11 +158,11 @@ class _ArtistCardState extends State<_ArtistCard> {
               const SizedBox(height: 11),
               Text(widget.artist.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
+                  style: TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
               const SizedBox(height: 3),
               Text('${widget.artist.albumCount} album${widget.artist.albumCount != 1 ? 's' : ''}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Sp.t2, fontSize: 11.5)),
+                  style: TextStyle(color: Sp.t2, fontSize: 11.5)),
             ],
           ),
         ),
@@ -225,7 +225,7 @@ class ArtistDetailViewState extends State<ArtistDetailView> {
             children: [
               Container(
                 width: 180, height: 180,
-                decoration: const BoxDecoration(color: Sp.bg4, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: Sp.bg4, shape: BoxShape.circle),
                 clipBehavior: Clip.antiAlias,
                 child: CachedNetworkImage(
                   imageUrl: imgUrl,
@@ -233,7 +233,7 @@ class ArtistDetailViewState extends State<ArtistDetailView> {
                   fit: BoxFit.cover,
                   memCacheWidth: 360,
                   memCacheHeight: 360,
-                  errorWidget: (_, __, ___) => const Icon(Icons.person_rounded, color: Sp.t3, size: 60),
+                  errorWidget: (_, __, ___) => Icon(Icons.person_rounded, color: Sp.t3, size: 60),
                 ),
               ),
               const SizedBox(width: 24),
@@ -241,14 +241,14 @@ class ArtistDetailViewState extends State<ArtistDetailView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Artiste', style: TextStyle(color: Sp.t2, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.1)),
+                    Text('Artiste', style: TextStyle(color: Sp.t2, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.1)),
                     const SizedBox(height: 5),
                     Text(widget.artist.name,
-                        style: const TextStyle(fontFamily: 'Segoe UI', fontSize: 34, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.7),
+                        style: TextStyle(fontFamily: 'Segoe UI', fontSize: 34, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.7),
                         maxLines: 2, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 7),
                     Text('${widget.artist.albumCount} albums · ${_tracks.length} titres',
-                        style: const TextStyle(color: Sp.t2, fontSize: 12.5)),
+                        style: TextStyle(color: Sp.t2, fontSize: 12.5)),
                     const SizedBox(height: 16),
                     if (_tracks.isNotEmpty)
                       _PlayButton(
@@ -261,11 +261,11 @@ class ArtistDetailViewState extends State<ArtistDetailView> {
           ),
           const SizedBox(height: 28),
           if (_loading)
-            const Center(child: CircularProgressIndicator(color: Sp.ac))
+            Center(child: CircularProgressIndicator(color: Sp.ac))
           else ...[
             // Albums
             if (_albums.isNotEmpty) ...[
-              const Text('Albums', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1)),
+              Text('Albums', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1)),
               const SizedBox(height: 13),
               Wrap(
                 spacing: 13, runSpacing: 13,
@@ -275,7 +275,7 @@ class ArtistDetailViewState extends State<ArtistDetailView> {
             ],
             // Titres
             if (_tracks.isNotEmpty) ...[
-              const Text('Titres', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1)),
+              Text('Titres', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1)),
               const SizedBox(height: 13),
               SongTable(songs: _tracks),
             ],
@@ -323,14 +323,14 @@ class _SmallAlbumCardState extends State<_SmallAlbumCard> {
                 fit: BoxFit.cover,
                 memCacheWidth: 258,
                 memCacheHeight: 258,
-                errorWidget: (_, __, ___) => const Icon(Icons.album_rounded, color: Sp.t3, size: 40),
+                errorWidget: (_, __, ___) => Icon(Icons.album_rounded, color: Sp.t3, size: 40),
               ),
             ),
             const SizedBox(height: 11),
             Text(widget.album.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
+                style: TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
             const SizedBox(height: 3),
-            Text(widget.album.year?.toString() ?? '', style: const TextStyle(color: Sp.t2, fontSize: 11.5)),
+            Text(widget.album.year?.toString() ?? '', style: TextStyle(color: Sp.t2, fontSize: 11.5)),
           ],
         ),
       ),
@@ -359,10 +359,10 @@ class _BackButtonState extends State<_BackButton> {
           duration: const Duration(milliseconds: 120),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: _hover ? Colors.white.withValues(alpha: 0.04) : Colors.transparent,
+            color: _hover ? Sp.t1.withValues(alpha: 0.04) : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.arrow_back_rounded, color: Sp.t2, size: 14),

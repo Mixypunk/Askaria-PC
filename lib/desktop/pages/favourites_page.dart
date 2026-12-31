@@ -35,7 +35,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,12 +48,12 @@ class _FavouritesPageState extends State<FavouritesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Favoris',
+                    Text('Favoris',
                         style: TextStyle(
                             fontFamily: 'Segoe UI', fontSize: 24,
                             fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
                     Text('${_favs.length} titre${_favs.length != 1 ? 's' : ''}',
-                        style: const TextStyle(color: Sp.t2, fontSize: 12)),
+                        style: TextStyle(color: Sp.t2, fontSize: 12)),
                   ],
                 ),
               ),
@@ -131,9 +131,9 @@ class _EmptyState extends StatelessWidget {
         children: [
           Icon(icon, color: Sp.bg4, size: 72),
           const SizedBox(height: 14),
-          Text(message, style: const TextStyle(color: Sp.t2, fontSize: 16, fontWeight: FontWeight.w500)),
+          Text(message, style: TextStyle(color: Sp.t2, fontSize: 16, fontWeight: FontWeight.w500)),
           const SizedBox(height: 6),
-          Text(subtitle, style: const TextStyle(color: Sp.t3, fontSize: 12.5)),
+          Text(subtitle, style: TextStyle(color: Sp.t3, fontSize: 12.5)),
         ],
       ),
     );

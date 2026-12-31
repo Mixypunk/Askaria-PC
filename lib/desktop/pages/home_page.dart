@@ -78,7 +78,7 @@ class _HomePageState extends State<HomePage> {
           child: Container(
             decoration: BoxDecoration(color: Sp.bg0.withValues(alpha: 0.6), shape: BoxShape.circle),
             child: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Sp.t1),
+              icon: Icon(Icons.arrow_back, color: Sp.t1),
               onPressed: () => setState(() => _selectedAlbum = null),
             ),
           ),
@@ -86,7 +86,7 @@ class _HomePageState extends State<HomePage> {
       ]);
     }
 
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Sp.ac));
+    if (_loading) return Center(child: CircularProgressIndicator(color: Sp.ac));
 
     return SingleChildScrollView(
       padding: Sp.pagePadding,
@@ -97,7 +97,7 @@ class _HomePageState extends State<HomePage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 22),
             child: Text(_greeting(),
-                style: const TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
+                style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
           ),
 
           // Stats
@@ -214,9 +214,9 @@ class _StatCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(item.value, style: const TextStyle(fontFamily: 'Segoe UI', fontSize: 26, fontWeight: FontWeight.w800, color: Sp.ac)),
+          Text(item.value, style: TextStyle(fontFamily: 'Segoe UI', fontSize: 26, fontWeight: FontWeight.w800, color: Sp.ac)),
           const SizedBox(height: 2),
-          Text(item.label, style: const TextStyle(color: Sp.t2, fontSize: 11)),
+          Text(item.label, style: TextStyle(color: Sp.t2, fontSize: 11)),
         ],
       ),
     );
@@ -229,7 +229,7 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(title,
-        style: const TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1));
+        style: TextStyle(fontFamily: 'Segoe UI', fontSize: 17, fontWeight: FontWeight.w700, color: Sp.t1));
   }
 }
 
@@ -299,10 +299,10 @@ class _WebCardState extends State<WebCard> {
                               memCacheHeight: 258,
                               fit: BoxFit.cover,
                               httpHeaders: widget.imageUrl!.startsWith(api.baseUrl) ? api.authHeaders : null,
-                              errorWidget: (_, __, ___) => const Center(
+                              errorWidget: (_, __, ___) => Center(
                                   child: Icon(Icons.music_note_rounded, color: Sp.t3, size: 40)),
                             )
-                          : const Center(child: Icon(Icons.queue_music_rounded, color: Sp.t3, size: 40)),
+                          : Center(child: Icon(Icons.queue_music_rounded, color: Sp.t3, size: 40)),
                     ),
                     Positioned(
                       bottom: 7, right: 7,
@@ -330,11 +330,11 @@ class _WebCardState extends State<WebCard> {
               ),
               Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                   textAlign: widget.isCircular ? TextAlign.center : TextAlign.left,
-                  style: const TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
+                  style: TextStyle(color: Sp.t1, fontSize: 13, fontWeight: FontWeight.w500)),
               const SizedBox(height: 3),
               Text(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
                   textAlign: widget.isCircular ? TextAlign.center : TextAlign.left,
-                  style: const TextStyle(color: Sp.t2, fontSize: 11.5)),
+                  style: TextStyle(color: Sp.t2, fontSize: 11.5)),
             ],
           ),
         ),

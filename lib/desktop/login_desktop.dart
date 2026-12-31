@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/services/api_service.dart';
+import '../core/services/theme_notifier.dart';
 import '../main.dart';
 import '../core/service_locator.dart';
 import 'package:window_manager/window_manager.dart';
@@ -73,10 +74,12 @@ class _LoginDesktopState extends State<LoginDesktop> {
       backgroundColor: Sp.bg0,
       body: Column(
         children: [
-          const SizedBox(
+          SizedBox(
               height: 38,
               child: WindowCaption(
-                  brightness: Brightness.dark,
+                  brightness: ThemeNotifier.instance.isDark
+                      ? Brightness.dark
+                      : Brightness.light,
                   backgroundColor: Colors.transparent)),
           Expanded(
             child: Center(
@@ -95,10 +98,10 @@ class _LoginDesktopState extends State<LoginDesktop> {
                               offset: Offset(0, 10))
                         ]),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.music_note_rounded,
+                      Icon(Icons.music_note_rounded,
                           size: 60, color: Sp.ac),
                       const SizedBox(height: 20),
-                      const Text('Connexion à Askaria PC',
+                      Text('Connexion à Askaria PC',
                           style: TextStyle(
                               color: Sp.t1,
                               fontSize: 24,
@@ -120,11 +123,11 @@ class _LoginDesktopState extends State<LoginDesktop> {
                           obscureText: _obs,
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => _login(),
-                          style: const TextStyle(color: Sp.t1, fontSize: 14),
+                          style: TextStyle(color: Sp.t1, fontSize: 14),
                           decoration: InputDecoration(
                               hintText: 'Mot de passe',
-                              hintStyle: const TextStyle(color: Sp.t3),
-                              prefixIcon: const Icon(Icons.lock_outline_rounded,
+                              hintStyle: TextStyle(color: Sp.t3),
+                              prefixIcon: Icon(Icons.lock_outline_rounded,
                                   color: Sp.t3, size: 20),
                               suffixIcon: IconButton(
                                   icon: Icon(
@@ -167,6 +170,16 @@ class _LoginDesktopState extends State<LoginDesktop> {
                                         fontWeight: FontWeight.bold,
                                         color: Colors.white)),
                           )),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.of(context).pushNamed('/recover'),
+                        style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 6)),
+                        child: Text('Identifiants oubliés ?',
+                            style: TextStyle(
+                                color: Sp.t2, fontSize: 12.5)),
+                      ),
                     ])),
               ),
             ),
@@ -184,10 +197,10 @@ class _LoginDesktopState extends State<LoginDesktop> {
       child: TextField(
         controller: c,
         textInputAction: TextInputAction.next,
-        style: const TextStyle(color: Sp.t1, fontSize: 14),
+        style: TextStyle(color: Sp.t1, fontSize: 14),
         decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: Sp.t3),
+            hintStyle: TextStyle(color: Sp.t3),
             prefixIcon: Icon(icon, color: Sp.t3, size: 20),
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 14)),

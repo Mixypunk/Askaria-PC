@@ -37,7 +37,7 @@ class PlayerBar extends StatelessWidget {
             child: Container(
               height: 88,
               decoration: BoxDecoration(
-                color: const Color(0xFF111111).withValues(alpha: 0.97),
+                color: Sp.bg1.withValues(alpha: 0.97),
                 border: Border(top: BorderSide(color: Sp.bd)),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -71,6 +71,9 @@ class _PlayerLeft extends StatelessWidget {
     final isFav = context.select<PlayerProvider, bool>(
       (p) => p.isFavourite(song.hash),
     );
+    final isLocal = context.select<PlayerProvider, bool>(
+      (p) => p.isPlayingLocal,
+    );
     final api = SwingApiService();
     final onLyrics = _LyricsCallbackScope.of(context);
 
@@ -100,7 +103,7 @@ class _PlayerLeft extends StatelessWidget {
                   memCacheHeight: 96,
                   fit: BoxFit.cover,
                   errorWidget: (_, __, ___) =>
-                      const Icon(Icons.music_note_rounded, color: Sp.t3),
+                      Icon(Icons.music_note_rounded, color: Sp.t3),
                 ),
               ),
             ),
@@ -115,18 +118,48 @@ class _PlayerLeft extends StatelessWidget {
                   song.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Sp.t1,
                     fontWeight: FontWeight.w500,
                     fontSize: 13,
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  song.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Sp.t2, fontSize: 11),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        song.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Sp.t2, fontSize: 11),
+                      ),
+                    ),
+                    if (isLocal) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: Sp.bg4,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.offline_pin_rounded,
+                                size: 10, color: Sp.ac),
+                            const SizedBox(width: 3),
+                            Text('Lecture locale',
+                                style: TextStyle(
+                                    color: Sp.t2,
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
@@ -227,7 +260,7 @@ class _PlayerCenter extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration:
-                      const BoxDecoration(color: Sp.t1, shape: BoxShape.circle),
+                      BoxDecoration(color: Sp.t1, shape: BoxShape.circle),
                   child: IconButton(
                     padding: EdgeInsets.zero,
                     splashRadius: 18,
@@ -291,20 +324,20 @@ class _PlayerCenter extends StatelessWidget {
                   width: 35,
                   child: Text(
                     _fmt(position),
-                    style: const TextStyle(color: Sp.t3, fontSize: 10.5),
+                    style: TextStyle(color: Sp.t3, fontSize: 10.5),
                     textAlign: TextAlign.right,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: SliderTheme(
-                    data: const SliderThemeData(
+                    data: SliderThemeData(
                       trackHeight: 4,
                       thumbShape:
                           RoundSliderThumbShape(enabledThumbRadius: 5),
                       activeTrackColor: Sp.t2,
                       inactiveTrackColor: Sp.bg5,
-                      thumbColor: Colors.white,
+                      thumbColor: Sp.t1,
                       trackShape: RectangularSliderTrackShape(),
                       overlayShape:
                           RoundSliderOverlayShape(overlayRadius: 10),
@@ -323,7 +356,7 @@ class _PlayerCenter extends StatelessWidget {
                   width: 35,
                   child: Text(
                     _fmt(duration),
-                    style: const TextStyle(color: Sp.t3, fontSize: 10.5),
+                    style: TextStyle(color: Sp.t3, fontSize: 10.5),
                   ),
                 ),
               ],
@@ -380,12 +413,12 @@ class _PlayerRight extends StatelessWidget {
           SizedBox(
             width: 76,
             child: SliderTheme(
-              data: const SliderThemeData(
+              data: SliderThemeData(
                 trackHeight: 4,
                 thumbShape: RoundSliderThumbShape(enabledThumbRadius: 5),
                 activeTrackColor: Sp.t2,
                 inactiveTrackColor: Sp.bg5,
-                thumbColor: Colors.white,
+                thumbColor: Sp.t1,
               ),
               child: Slider(
                 value: volume,
@@ -437,9 +470,9 @@ class _DevicePickerDialog extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.cast_rounded, color: Sp.ac, size: 20),
+                  Icon(Icons.cast_rounded, color: Sp.ac, size: 20),
                   const SizedBox(width: 10),
-                  const Text(
+                  Text(
                     'Askaria Connect',
                     style: TextStyle(
                       color: Sp.t1, fontSize: 15, fontWeight: FontWeight.w600,
@@ -447,14 +480,14 @@ class _DevicePickerDialog extends StatelessWidget {
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Sp.t3, size: 18),
+                    icon: Icon(Icons.close, color: Sp.t3, size: 18),
                     onPressed: () => Navigator.pop(context),
                     splashRadius: 16,
                   ),
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Appareils disponibles sur votre réseau',
                 style: TextStyle(color: Sp.t2, fontSize: 11.5),
               ),
@@ -464,7 +497,7 @@ class _DevicePickerDialog extends StatelessWidget {
                   final devices = connect.devices;
 
                   if (connect.isScanning && devices.isEmpty) {
-                    return const Padding(
+                    return Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Center(
                         child: Column(children: [
@@ -480,7 +513,7 @@ class _DevicePickerDialog extends StatelessWidget {
                   }
 
                   if (devices.isEmpty) {
-                    return const Padding(
+                    return Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Center(
                         child: Text(
@@ -503,20 +536,20 @@ class _DevicePickerDialog extends StatelessWidget {
                           ),
                           child: ListTile(
                             dense: true,
-                            leading: const Icon(Icons.cast_connected_rounded, color: Sp.ac, size: 20),
+                            leading: Icon(Icons.cast_connected_rounded, color: Sp.ac, size: 20),
                             title: Text(
                               connect.connectedDevice?.name ?? '',
-                              style: const TextStyle(color: Sp.ac, fontSize: 13, fontWeight: FontWeight.w500),
+                              style: TextStyle(color: Sp.ac, fontSize: 13, fontWeight: FontWeight.w500),
                             ),
-                            subtitle: const Text('Connecté', style: TextStyle(color: Sp.ac, fontSize: 11)),
+                            subtitle: Text('Connecté', style: TextStyle(color: Sp.ac, fontSize: 11)),
                             trailing: TextButton(
                               onPressed: connect.disconnect,
-                              child: const Text('Déconnecter', style: TextStyle(color: Sp.t3, fontSize: 11)),
+                              child: Text('Déconnecter', style: TextStyle(color: Sp.t3, fontSize: 11)),
                             ),
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Divider(color: Sp.bg5, height: 1),
+                        Divider(color: Sp.bg5, height: 1),
                         const SizedBox(height: 10),
                       ],
                       ...devices.map((device) {
@@ -541,11 +574,11 @@ class _DevicePickerDialog extends StatelessWidget {
                             ),
                             subtitle: Text(
                               '${device.host}:${device.port}',
-                              style: const TextStyle(color: Sp.t3, fontSize: 10),
+                              style: TextStyle(color: Sp.t3, fontSize: 10),
                             ),
                             trailing: isThis
-                                ? const Icon(Icons.check_circle_rounded, color: Sp.ac, size: 18)
-                                : const Icon(Icons.arrow_forward_ios_rounded, color: Sp.t3, size: 14),
+                                ? Icon(Icons.check_circle_rounded, color: Sp.ac, size: 18)
+                                : Icon(Icons.arrow_forward_ios_rounded, color: Sp.t3, size: 14),
                             onTap: () {
                               if (!isThis) {
                                 connect.connectTo(device).then((_) {

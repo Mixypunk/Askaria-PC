@@ -25,7 +25,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Future<void> _loadAlbums() async {
     try {
-      final data = await _api.getAlbums(limit: 200);
+      final data = await _api.getAllAlbums();
       if (mounted) setState(() { _albums = data; _loading = false; });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
@@ -36,12 +36,12 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget build(BuildContext context) {
 
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: Sp.ac));
+      return Center(child: CircularProgressIndicator(color: Sp.ac));
     }
 
     return CustomScrollView(
       slivers: [
-        const SliverPadding(
+        SliverPadding(
           padding: EdgeInsets.fromLTRB(28, 26, 28, 22),
           sliver: SliverToBoxAdapter(
             child: Text('Albums', style: TextStyle(fontFamily: 'Segoe UI', fontSize: 24, fontWeight: FontWeight.w800, color: Sp.t1, letterSpacing: -0.3)),
