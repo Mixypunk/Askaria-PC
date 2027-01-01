@@ -22,7 +22,10 @@ paroles synchronisées et pilotage à distance Askaria Connect.
   reprise `Range` sur `.part`, progression, annulation, contrôle de l'espace
   disque libre, écran « Hors-ligne » dédié (espace occupé, suppression,
   lecture locale). Un badge « Lecture locale » s'affiche dans la barre de
-  lecture.
+  lecture. Les fichiers sont stockés dans le dossier de données de
+  l'application (`%APPDATA%`, sous-dossier `offline`) et non dans `Documents`
+  (protégé par Windows Defender « Contrôle des dossiers protégés ») ; un
+  ancien dossier `Documents\offline` est migré automatiquement.
 - **État réseau** : sonde `/ping` toutes les 30 s + retour au premier plan ;
   bannière « Serveur hors ligne » et repli sur le cache JSON des requêtes GET
   (bibliothèque, favoris, playlists…).
@@ -201,7 +204,7 @@ de release dès qu'un certificat est disponible.
 |---|---|
 | « Serveur injoignable » | Vérifiez l'URL dans **Paramètres → Connexion au serveur** (`https://…`, sans `/` final), le pare-feu et que `/ping` répond dans un navigateur. |
 | Lecture qui ne démarre pas | Le compte doit avoir `can_download` ou une session valide ; vérifiez que le serveur accepte `/file/{hash}/legacy` et le jeton média `/auth/stream-token`. |
-| Téléchargement refusé | Le compte n'a pas la permission de téléchargement, ou l'espace disque libre est insuffisant (marge de sécurité de 20 Mo). |
+| Téléchargement refusé | Le compte n'a pas la permission de téléchargement (`can_download`), ou l'espace disque libre est insuffisant (marge de sécurité de 20 Mo). En cas d'échec d'écriture (« Écriture hors-ligne impossible »), vérifiez l'accès en écriture au dossier `%APPDATA%` : les téléchargements ne sont plus écrits dans `Documents`. |
 | Téléchargement interrompu | Relancez le téléchargement : le fichier `.part` est repris via `Range` (supprimé après 7 jours s'il est abandonné). |
 | Avertissement SmartScreen | Voir la section « Signature de l'installeur ». |
 | Mise à jour refusée | Vérifiez que la release contient `Askaria-Setup.exe` et son `.sha256` (ou le `digest` GitHub). |
