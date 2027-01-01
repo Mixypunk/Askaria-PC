@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/album.dart';
@@ -114,16 +113,9 @@ class DownloadsProvider extends ChangeNotifier {
     await prefs.setStringList('offline_playlists', _offlinePlaylists.toList());
   }
 
-  Future<Directory?> _offlineDir({bool create = false}) async {
+  Future<Directory?> _offlineDir() async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final sep = Platform.pathSeparator;
-      final offlineDir = Directory('${dir.path}${sep}offline');
-      if (create && !offlineDir.existsSync()) {
-        await offlineDir.create(recursive: true);
-      }
-      SwingApiService().offlineDirPath = offlineDir.path;
-      return offlineDir;
+      return await SwingApiService().ensureOfflineDir();
     } catch (_) {
       return null;
     }
@@ -370,7 +362,7 @@ class DownloadsProvider extends ChangeNotifier {
   Future<void> saveOfflinePlaylistMeta(
       Playlist playlist, List<Song> tracks) async {
     try {
-      final offlineDir = await _offlineDir(create: true);
+      final offlineDir = await _offlineDir();
       if (offlineDir == null) return;
       final sep = Platform.pathSeparator;
       final file = File(

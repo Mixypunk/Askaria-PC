@@ -1390,15 +1390,74 @@ class SwingApiService {
   String? _cachedAvailableBytes;
   DateTime _availableBytesAt = DateTime.fromMillisecondsSinceEpoch(0);
 
+  bool _legacyOfflineDirChecked = false;
+
   /// Prépare le dossier hors ligne et mémorise son chemin dans [offlineDirPath].
-  Future<Directory> _ensureOfflineDir() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final offlineDir = Directory('${dir.path}${Platform.pathSeparator}offline');
+  ///
+  /// Stocké dans `%APPDATA%` (`getApplicationSupportDirectory`) et non dans
+  /// `Documents` : Windows Defender « Contrôle des dossiers protégés » bloque
+  /// l'écriture dans Documents pour les applications non signées, et OneDrive
+  /// n'a pas à synchroniser les fichiers audio hors ligne.
+  Future<Directory> ensureOfflineDir() async {
+    Directory base;
+    try {
+      base = await getApplicationSupportDirectory();
+    } catch (_) {
+      base = await getApplicationDocumentsDirectory();
+    }
+    final offlineDir =
+        Directory('${base.path}${Platform.pathSeparator}offline');
     if (!await offlineDir.exists()) {
       await offlineDir.create(recursive: true);
     }
+    if (!_legacyOfflineDirChecked) {
+      _legacyOfflineDirChecked = true;
+      await _migrateLegacyOfflineDir(offlineDir);
+    }
     offlineDirPath = offlineDir.path;
     return offlineDir;
+  }
+
+  /// Copie une seule fois les fichiers de l'ancien dossier `Documents/offline`
+  /// vers le dossier applicatif. Silencieux en cas d'échec (droits, disque).
+  Future<void> _migrateLegacyOfflineDir(Directory target) async {
+    try {
+      final documents = await getApplicationDocumentsDirectory();
+      final legacy =
+          Directory('${documents.path}${Platform.pathSeparator}offline');
+      if (legacy.path == target.path || !await legacy.exists()) return;
+      final existing = <String>{};
+      await for (final entity in target.list()) {
+        if (entity is File) existing.add(entity.uri.pathSegments.last);
+      }
+      await for (final entity in legacy.list()) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        if (name.endsWith('.part') || name.endsWith('.tmp')) continue;
+        if (existing.contains(name)) continue;
+        final destPath = '${target.path}${Platform.pathSeparator}$name';
+        try {
+          await entity.copy(destPath);
+        } catch (_) {
+          continue;
+        }
+        if (name.endsWith('.meta.json')) {
+          try {
+            final data =
+                json.decode(await entity.readAsString()) as Map<String, dynamic>;
+            final hash = (data['hash'] ?? '').toString();
+            final ext = (data['ext'] ?? '').toString();
+            if (hash.isNotEmpty && ext.isNotEmpty) {
+              data['filepath'] =
+                  '${target.path}${Platform.pathSeparator}$hash.$ext';
+              await File(destPath).writeAsString(json.encode(data));
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (e) {
+      debugPrint('offline migration error: $e');
+    }
   }
 
   /// Télécharge via le jeton média dédié (en-tête Authorization, jamais en
@@ -1442,7 +1501,7 @@ class SwingApiService {
       // Un nouveau téléchargement annule une demande d'annulation précédente.
       _cancelledDownloads.remove(cleanHash);
 
-      final offlineDir = await _ensureOfflineDir();
+      final offlineDir = await ensureOfflineDir();
 
       // Utilise l'extension du filepath ; fallback sur 'mp3' si absent
       final rawExt = (song.filepath ?? '')
@@ -1568,6 +1627,11 @@ class SwingApiService {
       await _saveOfflineMeta(song, file.path, ext: ext);
 
       return file.path;
+    } on FileSystemException catch (e) {
+      lastDownloadError =
+          'Écriture hors-ligne impossible : ${e.osError?.message ?? e.message}';
+      debugPrint('downloadTrack fs error: $e');
+      return null;
     } catch (e) {
       lastDownloadError = 'Réseau interrompu — relancez pour reprendre';
       debugPrint('downloadTrack error: $e');
@@ -1610,7 +1674,7 @@ class SwingApiService {
     }
     try {
       if (!Platform.isWindows) return null;
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = await ensureOfflineDir();
       final drive = dir.path.isNotEmpty ? dir.path[0].toUpperCase() : 'C';
       if (!RegExp(r'^[A-Z]$').hasMatch(drive)) return null;
       final res = await Process.run(
@@ -1640,7 +1704,7 @@ class SwingApiService {
       {String ext = 'mp3'}) async {
     try {
       final safeHash = sanitizeHash(song.hash);
-      final offlineDir = await _ensureOfflineDir();
+      final offlineDir = await ensureOfflineDir();
       final metaFile = File(
           '${offlineDir.path}${Platform.pathSeparator}$safeHash.meta.json');
       final meta = {
@@ -1666,7 +1730,7 @@ class SwingApiService {
   Future<Map<String, dynamic>?> getOfflineMeta(String hash) async {
     try {
       final safeHash = sanitizeHash(hash);
-      final offlineDir = await _ensureOfflineDir();
+      final offlineDir = await ensureOfflineDir();
       final metaFile = File(
           '${offlineDir.path}${Platform.pathSeparator}$safeHash.meta.json');
       if (!metaFile.existsSync()) return null;
@@ -1691,7 +1755,7 @@ class SwingApiService {
   Future<bool> isDownloaded(String hash, String filepath) async {
     try {
       final safeHash = sanitizeHash(hash);
-      final offlineDir = await _ensureOfflineDir();
+      final offlineDir = await ensureOfflineDir();
       final meta = await getOfflineMeta(safeHash);
       final ext = _resolveExt(filepath, meta);
       final file =
@@ -1705,7 +1769,7 @@ class SwingApiService {
   Future<String?> getOfflinePath(String hash, String filepath) async {
     try {
       final safeHash = sanitizeHash(hash);
-      final offlineDir = await _ensureOfflineDir();
+      final offlineDir = await ensureOfflineDir();
       final meta = await getOfflineMeta(safeHash);
       // Utiliser le filepath sauvegardé dans le meta (le plus fiable)
       final savedPath = meta?['filepath'] as String?;
@@ -1722,7 +1786,7 @@ class SwingApiService {
 
   Future<List<Map<String, dynamic>>> getDownloadedTracks() async {
     try {
-      final offlineDir = await _ensureOfflineDir();
+      final offlineDir = await ensureOfflineDir();
       final tracks = <Map<String, dynamic>>[];
       await for (final entity in offlineDir.list()) {
         if (entity is! File) continue;
@@ -1744,7 +1808,7 @@ class SwingApiService {
   Future<void> deleteOfflineTrack(String hash, String filepath) async {
     try {
       final safeHash = sanitizeHash(hash);
-      final offlineDir = await _ensureOfflineDir();
+      final offlineDir = await ensureOfflineDir();
       final meta = await getOfflineMeta(safeHash);
       final ext = _resolveExt(filepath, meta);
       final file =
