@@ -26,9 +26,12 @@ paroles synchronisées et pilotage à distance Askaria Connect.
 - **État réseau** : sonde `/ping` toutes les 30 s + retour au premier plan ;
   bannière « Serveur hors ligne » et repli sur le cache JSON des requêtes GET
   (bibliothèque, favoris, playlists…).
-- **Compte** : connexion par identifiants ou appairage par QR code
-  (`/auth/pair/code`), **récupération de compte** par e-mail (email → code →
-  nouveau mot de passe) directement dans l'application.
+- **Compte** : connexion par identifiants (sans saisir l'adresse du serveur)
+  ou **connexion rapide** par code à 6 chiffres / QR code validé dans l'app
+  mobile (même flux que la connexion TV : `/auth/tv/code` puis
+  `/auth/tv/poll`), appairage mobile par QR (`/auth/pair/code`) dans les
+  réglages, **récupération de compte** par e-mail (email → code → nouveau mot
+  de passe) directement dans l'application.
 - **Apparence** : thème sombre, clair ou système (persisté), palette dynamique
   inspirée du web.
 - **Askaria Connect** : découverte mDNS `_askaria._tcp`, connexion WebSocket
@@ -152,6 +155,13 @@ de release dès qu'un certificat est disponible.
 - **Télécharger hors-ligne** : clic droit sur un titre (menu contextuel →
   « Télécharger ») ou bouton « Télécharger » dans une playlist. Suivi de la
   progression et annulation depuis l'écran **Hors-ligne**.
+- **Connexion rapide** : à l'ouverture, l'écran de connexion affiche un code
+  à 6 chiffres et un QR code. Dans l'app mobile Askaria : **Paramètres →
+  Connecter la TV**, puis saisissez le code ou scannez le QR code. Le code
+  expire au bout de 5 minutes (« Nouveau code » pour le régénérer). L'onglet
+  **Mot de passe** permet aussi de se connecter avec nom d'utilisateur et mot
+  de passe, sans demander l'adresse du serveur (modifiable dans **Paramètres
+  → Connexion au serveur** une fois connecté).
 - **Récupération de compte** : lien « Identifiants oubliés ? » sur l'écran de
   connexion, puis e-mail → code reçu → nouveau mot de passe.
 
@@ -170,8 +180,9 @@ de release dès qu'un certificat est disponible.
       titre dont les paroles sont synchronisées.
 - [ ] **Askaria Connect** : découverte mDNS (`_askaria._tcp`), connexion à un
       appareil du réseau, envoi de Play/Pause/Suivant/Précédent.
-- [ ] **Appairage** : affichage du QR code et du code PIN, connexion via
-      `/auth/pair/code`.
+- [ ] **Appairage** : connexion rapide par code à 6 chiffres / QR code
+      (validée dans l'app mobile via « Connecter la TV »), et appairage par
+      QR code dans les réglages (`/auth/pair/code`).
 - [ ] **Multi-écrans / DPI** : déplacer la fenêtre entre deux écrans, tester
       100 %, 125 %, 150 % et 200 %, redimensionner jusqu'à la taille minimale.
 - [ ] **Mise à jour N → N+1** : publier une release `vN+1` avec
@@ -211,7 +222,7 @@ lib/
     widgets/                    ThemeRebuilder, SongTile, WaveformSeekbar
   desktop/
     app_desktop.dart            Fenêtre principale, navigation, overlay paroles
-    login_desktop.dart          Connexion + accès récupération de compte
+    login_desktop.dart          Connexion rapide (code/QR) ou mot de passe
     account_recovery_screen.dart
     components/                 Sidebar, PlayerBar, SongTable, Toasts, Dialogs
     pages/                      Accueil, Recherche, Titres, Albums, Artistes,

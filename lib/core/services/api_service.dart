@@ -275,6 +275,96 @@ class SwingApiService {
     }
   }
 
+  // ── CONNEXION RAPIDE (code 6 chiffres, même flux que la TV) ────────────
+  /// Demande un code à 6 chiffres (`POST /auth/tv/code`), comme la
+  /// connexion rapide TV. Le code est ensuite validé depuis l'app mobile
+  /// (`POST /auth/tv/confirm`) puis récupéré par [pollTvPair].
+  Future<String> createTvPairCode() async {
+    http.Response response;
+    try {
+      response = await http.post(
+        Uri.parse('$_baseUrl/auth/tv/code'),
+        headers: {'Content-Type': 'application/json'},
+      ).timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      ServerStatus.instance.markOffline();
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    } on SocketException {
+      ServerStatus.instance.markOffline();
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    } on http.ClientException {
+      ServerStatus.instance.markOffline();
+      throw Exception('Serveur injoignable. Vérifiez votre connexion.');
+    }
+
+    final data = _recoveryJson(response);
+    if (response.statusCode == 200) {
+      ServerStatus.instance.markOnline();
+      final code = data['code']?.toString();
+      if (code != null && code.isNotEmpty) return code;
+      throw Exception('Réponse du serveur invalide.');
+    }
+    if (response.statusCode == 429) {
+      throw Exception(data['detail']?.toString() ??
+          'Trop de demandes. Attendez 60 secondes.');
+    }
+    if (response.statusCode == 404) {
+      throw Exception(
+          'Connexion rapide indisponible sur ce serveur. Utilisez le mot de passe.');
+    }
+    throw Exception(data['detail']?.toString() ??
+        'Erreur serveur (HTTP ${response.statusCode}).');
+  }
+
+  /// Interroge l'état d'un code de connexion rapide (`GET /auth/tv/poll`).
+  ///
+  /// Retourne `null` tant que le code est en attente (ou en cas d'erreur
+  /// réseau transitoire, pour laisser le polling réessayer). Dès que l'app
+  /// mobile a validé le code, les jetons sont enregistrés et la session est
+  /// prête : la méthode retourne la réponse du serveur.
+  /// Lève une [Exception] si le code est expiré ou invalide (HTTP 410).
+  Future<Map<String, dynamic>?> pollTvPair(String code) async {
+    http.Response response;
+    try {
+      final uri = Uri.parse('$_baseUrl/auth/tv/poll')
+          .replace(queryParameters: {'code': code});
+      response = await http
+          .get(uri, headers: {'Content-Type': 'application/json'})
+          .timeout(const Duration(seconds: 8));
+    } catch (e) {
+      if (_isNetworkError(e)) ServerStatus.instance.markOffline();
+      return null;
+    }
+
+    if (response.statusCode == 200) {
+      ServerStatus.instance.markOnline();
+      final data = _recoveryJson(response);
+      if (data['status'] == 'approved') {
+        final token =
+            data['accesstoken'] ?? data['access_token'] ?? data['token'];
+        if (token == null) {
+          throw Exception('Réponse du serveur invalide.');
+        }
+        final user = data['user'];
+        _canDownload = user is Map && user['can_download'] == true;
+        await _storeTokens(
+          token.toString(),
+          (data['refreshtoken'] ?? data['refresh_token'])?.toString(),
+        );
+        _onNewSession();
+        unawaited(_getStreamToken());
+        return data;
+      }
+      return null; // pending
+    }
+    if (response.statusCode == 410 || response.statusCode == 404) {
+      final data = _recoveryJson(response);
+      throw Exception(data['detail']?.toString() ??
+          'Code expiré. Générez-en un nouveau.');
+    }
+    return null;
+  }
+
   // QR Code: GET /auth/pair?code={code}
   Future<bool> pairWithCode(String serverUrl, String code) async {
     final trimmed = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
